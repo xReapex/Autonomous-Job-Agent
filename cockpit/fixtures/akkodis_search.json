@@ -1,0 +1,36 @@
+{
+ "jobs": [
+  {
+   "jobId": "00000000-AAAA-BBBB-CCCC-000000000001",
+   "jobTitle": "Développeur C++ H/F",
+   "cityName": "Guyancourt",
+   "stateName": "Yvelines",
+   "jobLocation": "Guyancourt, Yvelines",
+   "employmentTypeTitle": "Plein Temps",
+   "contractTypeTitle": "CDI",
+   "jobType": "CDI",
+   "postedDate": "2030-01-05T09:00:00.000Z",
+   "applyUri": "https://akkodis4.my.salesforce-sites.com/jobboard?JobId=EXEMPLE0000001&lang=fr",
+   "isRemote": false,
+   "minsalary": 0
+  },
+  {
+   "jobId": "00000000-AAAA-BBBB-CCCC-000000000002",
+   "jobTitle": "Développeur Salesforce H/F",
+   "cityName": "Courbevoie",
+   "stateName": "Hauts-De-Seine",
+   "jobLocation": "Courbevoie, Hauts-De-Seine",
+   "employmentTypeTitle": "Plein Temps",
+   "contractTypeTitle": "CDI",
+   "jobType": "CDI",
+   "postedDate": "2030-01-06T09:00:00.000Z",
+   "applyUri": "https://akkodis4.my.salesforce-sites.com/jobboard?JobId=EXEMPLE0000002&lang=fr",
+   "isRemote": false,
+   "minsalary": 0
+  }
+ ],
+ "pagination": {
+  "nextRange": 0,
+  "total": 2
+ }
+}

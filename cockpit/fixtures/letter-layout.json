@@ -1,0 +1,7 @@
+{
+  "date": "15 janvier 2030",
+  "entreprise": "Exemple SA",
+  "poste": "Développeur Web",
+  "response": "Ce paragraphe d’exemple sert uniquement à vérifier la mise en page de la lettre. Il décrit un parcours fictif de développeur web, avec des projets en PHP, en JavaScript et des tests automatisés, sans référence à une personne ni à un employeur réels.\n\nUn second paragraphe vérifie que les sauts de paragraphe sont conservés dans le PDF. Il mentionne des échanges possibles sur l’équipe, les outils et les applications à maintenir, puis s’arrête avant de remplir la page.",
+  "closing": "Je vous prie d’agréer, Madame, Monsieur, mes salutations distinguées."
+}

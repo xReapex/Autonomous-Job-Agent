@@ -1,0 +1,16 @@
+[Unit]
+Description=Autonomous Job Agent - one application-agent session (started by the Hermes cron when the queue changes)
+Wants=network-online.target aja-browser.service
+After=network-online.target aja-browser.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@JC_ROOT@
+Environment=JC_ROOT=@JC_ROOT@
+Environment=DISPLAY=:99
+Environment=PATH=@HOME@/.local/bin:@HOME@/.bun/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=-@JC_ROOT@/.env
+ExecStart=/usr/bin/python3 @JC_ROOT@/agent/job_agent.py
+TimeoutStartSec=3600
+Nice=10
+NoNewPrivileges=true

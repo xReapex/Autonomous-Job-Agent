@@ -1,0 +1,10 @@
+[Unit]
+Description=Autonomous Job Agent - morning review sent to your notification channels
+
+[Service]
+Type=oneshot
+Environment=JC_ROOT=@JC_ROOT@
+Environment=PATH=@HOME@/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=-@JC_ROOT@/.env
+ExecStart=/usr/bin/python3 @JC_ROOT@/agent/morning_review.py
+TimeoutStartSec=1800

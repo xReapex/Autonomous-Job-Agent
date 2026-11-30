@@ -1,0 +1,32 @@
+# Hermes config for Job Cockpit — AI_AUTH=api (pay-as-you-go API key).
+# Copied to $HERMES_HOME/config.yaml by hermes/setup_hermes.sh when none exists.
+# Key: ANTHROPIC_API_KEY in .env (the agent passes .env to Hermes) or in $HERMES_HOME/.env.
+# Another provider: set provider/default here (e.g. provider: openrouter,
+# default: anthropic/claude-sonnet-5.5 with OPENROUTER_API_KEY) and HERMES_PROVIDER /
+# JOB_AGENT_MODEL in .env. `hermes model` lists what your install supports.
+model:
+  default: claude-sonnet-5-5
+  provider: anthropic
+
+agent:
+  max_turns: 200
+  reasoning_effort: medium
+
+terminal:
+  backend: local
+  cwd: .
+  timeout: 180
+
+tool_loop_guardrails:
+  warnings_enabled: true
+  hard_stop_enabled: true
+
+cron:
+  max_parallel_jobs: 1
+
+approvals:
+  mode: smart
+
+skills:
+  # Absolute path of <repo>/hermes/skills, written by setup_hermes.sh.
+  external_dirs: []

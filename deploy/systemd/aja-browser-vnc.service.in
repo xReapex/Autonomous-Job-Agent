@@ -1,0 +1,10 @@
+[Unit]
+Description=Autonomous Job Agent - optional noVNC view of the agent browser (loopback only, use an SSH tunnel)
+After=aja-browser-display.service
+
+[Service]
+Environment=JC_ROOT=@JC_ROOT@
+ExecStart=@JC_ROOT@/agent/start_job_browser_vnc.sh
+KillMode=control-group
+Restart=on-failure
+RestartSec=2

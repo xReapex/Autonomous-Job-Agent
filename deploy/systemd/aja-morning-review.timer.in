@@ -1,0 +1,9 @@
+[Unit]
+Description=Autonomous Job Agent - morning review every day at 08:00 (local time of the machine; set TZ in OnCalendar if needed)
+
+[Timer]
+OnCalendar=*-*-* 08:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

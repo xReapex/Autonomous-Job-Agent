@@ -1,0 +1,14 @@
+FIXED TEMPLATE — produced by compose_email.py, never written by the model.
+
+Objet : Candidature – <intitulé nettoyé> [– réf. <référence>]
+
+Madame, Monsieur,
+
+Je vous soumets ma candidature [en CDI|en CDD] au poste de <intitulé nettoyé> et vous prie de trouver mon CV [et ma lettre de motivation] en pièce[s] jointe[s].
+
+<Disponible immédiatement | Disponible <availability>>, je me tiens à votre disposition pour un entretien.
+
+Bien cordialement,
+<name from config/candidate.json>
+
+Title cleanup: removes (H/F), F/H, H/F/X; CDI, CDD, freelance, stage, alternance, temps plein; a location glued to the title; [Urgent], emojis, everything after a |.

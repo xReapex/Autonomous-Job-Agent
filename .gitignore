@@ -1,0 +1,22 @@
+# --- secrets & personal data: NEVER commit ---
+.env
+.env.*
+!.env.example
+config/*
+!config/*.example.*
+!config/README.md
+data/
+*.pdf
+*.jsonl
+accounts.json
+# --- build / runtime ---
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log
+*.lock
+!bun.lock
+*.bak*
+.DS_Store
+!cockpit/fixtures/**/*.jsonl

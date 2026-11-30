@@ -1,0 +1,4 @@
+[test]
+# Hermetic test environment: fixture config (fake persona), temporary JC_DATA,
+# no .env, no secrets. See test_setup.ts.
+preload = ["./test_setup.ts"]

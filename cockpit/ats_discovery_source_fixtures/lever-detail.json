@@ -1,0 +1,15 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "text": "Développeur Fullstack Symfony - CDI Paris - Exemple SA",
+  "country": "FR",
+  "workplaceType": "hybrid",
+  "categories": { "commitment": "CDI", "department": "Produit", "location": "Paris", "team": "Software Engineering", "allLocations": ["Paris"] },
+  "createdAt": 1893456000000,
+  "descriptionPlain": "Exemple SA recrute un développeur fullstack Symfony et React pour ses produits fictifs.",
+  "description": "<div>Exemple SA recrute un développeur fullstack <b>Symfony</b> et React pour ses produits fictifs.</div>",
+  "lists": [],
+  "additionalPlain": "Poste en CDI à Paris, télétravail partiel.",
+  "additional": "<div>Poste en CDI à Paris, télétravail partiel.</div>",
+  "hostedUrl": "https://jobs.lever.co/exemple-sa/00000000-0000-4000-8000-000000000001",
+  "applyUrl": "https://jobs.lever.co/exemple-sa/00000000-0000-4000-8000-000000000001/apply"
+}

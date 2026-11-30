@@ -1,0 +1,5 @@
+company,role,source,status,applied_at,application_proof,notes,job_key
+Université Fixture,Développeur,https://jobs.example/confirmed,postulé,2030-09-04,confirmation-manuelle,Confirmation humaine conservée,universite fixture|developpeur
+Entreprise Fixture,Développeur,https://jobs.example/pending,à postuler,,,Ne pas postuler en l’état,entreprise fixture|developpeur
+Préparation Fixture,Développeur,https://jobs.example/stale,postulé,2030-09-25,,Préparation seulement,preparation fixture|developpeur
+Journal Fixture,Développeur,https://jobs.example/journal,à postuler,,,,journal fixture|developpeur

@@ -1,0 +1,16 @@
+[Unit]
+Description=Autonomous Job Agent - persistent Chromium profile used by the agent (CDP on 127.0.0.1:9222)
+Requires=aja-browser-display.service
+After=aja-browser-display.service network-online.target
+
+[Service]
+Type=simple
+Environment=DISPLAY=:99
+Environment=JC_ROOT=@JC_ROOT@
+EnvironmentFile=-@JC_ROOT@/.env
+ExecStart=@JC_ROOT@/agent/start_job_browser.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

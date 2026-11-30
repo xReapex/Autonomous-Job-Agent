@@ -1,0 +1,50 @@
+{
+ "jobs": [
+  {
+   "jobId": "1000000001",
+   "jobTitle": "Data Scientist (h/f)",
+   "cityName": "NANTERRE",
+   "stateName": "Hauts-De-Seine",
+   "jobLocation": "NANTERRE, Hauts-De-Seine",
+   "employmentTypeTitle": "Intérim",
+   "contractTypeTitle": "Temps plein",
+   "jobType": "Temps plein",
+   "postedDate": "2030-01-08T10:00:00.000Z",
+   "applyUri": "https://candidat.fr.adecco.com/apply?OF=1000000001",
+   "isRemote": false,
+   "minsalary": 38000
+  },
+  {
+   "jobId": "1000000002",
+   "jobTitle": "Développeur PHP (H/F)",
+   "cityName": "VERSAILLES",
+   "stateName": "Yvelines",
+   "jobLocation": "VERSAILLES, Yvelines",
+   "employmentTypeTitle": "Intérim",
+   "contractTypeTitle": "Temps plein",
+   "jobType": "Temps plein",
+   "postedDate": "2030-01-12T08:00:00.000Z",
+   "applyUri": "https://candidat.fr.adecco.com/apply?OF=1000000002",
+   "isRemote": false,
+   "minsalary": 20
+  },
+  {
+   "jobId": "1000000003",
+   "jobTitle": "Business developpeur (h/f)",
+   "cityName": "LYON",
+   "stateName": "Rhône",
+   "jobLocation": "LYON, Rhône",
+   "employmentTypeTitle": "CDI",
+   "contractTypeTitle": "Temps plein",
+   "jobType": "Temps plein",
+   "postedDate": "2030-01-09T08:00:00.000Z",
+   "applyUri": "https://candidat.fr.adecco.com/apply?OF=1000000003",
+   "isRemote": false,
+   "minsalary": 40000
+  }
+ ],
+ "pagination": {
+  "nextRange": 0,
+  "total": 3
+ }
+}

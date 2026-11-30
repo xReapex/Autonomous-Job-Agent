@@ -1,0 +1,21 @@
+{
+  "lockfileVersion": 1,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "job-cockpit",
+      "dependencies": {
+        "entities": "6.0.1",
+        "playwright-core": "1.62.1",
+        "rebrowser-playwright-core": "^1.64.102",
+      },
+    },
+  },
+  "packages": {
+    "entities": ["entities@6.0.1", "", {}, "sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g=="],
+
+    "playwright-core": ["playwright-core@1.62.1", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-wPYSwEBJY9GHraISXqyqtx0na0LpO3XEX7jNDhntbex7tzUS7kLnZsOlFruFJB4Hi/rhDMjXGqHewDZ68nYZVw=="],
+
+    "rebrowser-playwright-core": ["rebrowser-playwright-core@1.64.102", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-42inXK9HxzoSIaJJIuC7P4n2BMptrg55Ce1vLub3WcBbOgdcm0I6Xjzq/FylL/1sb1J9hBEX+08EMJtc8viZ9Q=="],
+  }
+}

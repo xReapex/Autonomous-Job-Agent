@@ -1,0 +1,34 @@
+# Hermes config for Job Cockpit — AI_AUTH=subscription (Claude Pro/Max through Claude Code).
+# Copied to $HERMES_HOME/config.yaml by hermes/setup_hermes.sh when none exists.
+# Requires the plugin claude-subscription-directsdk (installed by the setup script) and the
+# Claude Code CLI logged in: `claude setup-token` -> CLAUDE_CODE_OAUTH_TOKEN in .env, or `claude auth login`.
+# Models are bare aliases: opus | sonnet | haiku. The job agent passes its own model
+# (JOB_AGENT_MODEL, default sonnet); this default is used by `hermes chat` without -m.
+model:
+  default: sonnet
+  provider: claude-subscription-directsdk-experimental
+
+agent:
+  max_turns: 200
+  reasoning_effort: medium
+
+terminal:
+  backend: local
+  cwd: .
+  timeout: 180
+
+# Stop a tool loop that keeps failing the same way instead of burning the whole session.
+tool_loop_guardrails:
+  warnings_enabled: true
+  hard_stop_enabled: true
+
+# One job at a time: the application agent is already serialized by a lock.
+cron:
+  max_parallel_jobs: 1
+
+approvals:
+  mode: smart
+
+skills:
+  # Absolute path of <repo>/hermes/skills, written by setup_hermes.sh.
+  external_dirs: []

@@ -1,0 +1,17 @@
+[Unit]
+Description=Autonomous Job Agent - dashboard, radar, notifications and optional Discord bot (Bun)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=@JC_ROOT@/cockpit
+Environment=JC_ROOT=@JC_ROOT@
+Environment=PATH=@HOME@/.bun/bin:@HOME@/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=-@JC_ROOT@/.env
+ExecStart=@BUN@ run server.ts
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

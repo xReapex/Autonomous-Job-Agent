@@ -1,0 +1,3283 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Job Cockpit · recherche d'emploi</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%23171a23'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='7.5'%20fill='none'%20stroke='%236ea8fe'%20stroke-width='2'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='2'%20fill='%236ea8fe'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Type system: Bricolage Grotesque display + IBM Plex Sans body.
+     Sizes on a 3-step scale — 30 / 15 / 12. Accent (--acc) = actions/selection only.
+     Status hues = state indicators only (product register permits these). */
+  :root {
+    --bg: #0f1117; --panel: #171a23; --panel2: #1e222e; --line: #2a2f3d;
+    --txt: #e6e8ee; --mut: #9aa2b5; --acc: #6ea8fe; --on-accent: #0b1020;
+    --st-todo: #8b93a7; --st-postule: #a99ae0; --st-relance: #7ba7d0; --st-entretien: #f0b866;
+    --st-offre: #7bd88f; --st-refuse: #e08b83; --st-abandon: #5b6273;
+    --st-vacant: #868da0; /* empty-stage zero: subdued but AA (4.5:1+) as a count number */
+    --danger: #f0776c;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+    --radius: 12px; --ring: 0 0 0 3px rgba(110,168,254,.45);
+    --ease: cubic-bezier(.22,.61,.36,1); --dur: 160ms;
+    --header-bg: #0f1117;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  /* The `hidden` attribute must always win: author `display` rules (button/.chip = inline-flex)
+     otherwise override the UA `[hidden]{display:none}`, leaving "hidden" toggles visible. */
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: var(--bg); color: var(--txt);
+    font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 15px; line-height: 1.55;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+  header {
+    border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; background: var(--header-bg); z-index: 100;
+  }
+  /* Header content shares main's 1180px container so the brand's left edge and the
+     telemetry's right edge line up with the tabs and cards below (no full-bleed drift). */
+  .header-inner {
+    max-width: 1180px; margin: 0 auto; padding: var(--s4) var(--s6);
+    display: flex; align-items: center; gap: var(--s4);
+  }
+  header h1 {
+    font-family: "Bricolage Grotesque", "IBM Plex Sans", sans-serif;
+    font-size: 30px; font-weight: 700; margin: 0; letter-spacing: -.03em; line-height: 1;
+  }
+  @media (max-width: 620px) { header h1 { font-size: 22px; } }
+  header .sub { color: var(--mut); font-size: 12px; letter-spacing: .01em; }
+  main { max-width: 1180px; margin: 0 auto; padding: var(--s5) var(--s6) 80px; }
+
+  /* Tabs — real buttons, keyboard + ARIA */
+  .tabs-row { display: flex; align-items: center; margin-bottom: var(--s5); }
+  .tabs { display: flex; gap: var(--s2); flex-wrap: wrap; }
+  .tab {
+    font: inherit; font-size: 15px; padding: var(--s2) var(--s4);
+    border-radius: 999px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--mut); cursor: pointer;
+    transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+  }
+  .tab[aria-selected="true"] { color: var(--txt); border-color: var(--acc); background: var(--panel2); }
+  .tab .badge { margin-left: var(--s2); color: var(--acc); font-family: var(--mono); font-size: 12px; }
+  .tab:focus-visible, .table-wrap:focus-visible { outline: none; box-shadow: var(--ring); }
+  /* Discreet keyboard-shortcuts affordance, right-aligned on the tab bar */
+  .kbd-hint {
+    margin-left: auto; align-self: center; flex: none;
+    width: 26px; height: 26px; padding: 0; border-radius: 50%;
+    border: 1px solid var(--line); background: transparent; color: var(--mut);
+    font-family: var(--mono); font-size: 13px; line-height: 1; cursor: pointer;
+    transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  }
+  .kbd-hint:hover { color: var(--acc); border-color: var(--acc); }
+  .kbd-hint:focus-visible { outline: none; box-shadow: var(--ring); }
+  @media (max-width: 620px) { .kbd-hint { display: none; } }  /* keyboard help is desktop-only */
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s4); }
+
+  /* Search form — responsive auto-fit */
+  form.search {
+    display: grid; grid-template-columns: 2fr 2fr 1fr 1fr .55fr auto;
+    gap: var(--s3); align-items: end;
+  }
+  @media (max-width: 760px) { form.search { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 440px) { form.search { grid-template-columns: 1fr; } }
+  .field { min-width: 0; }
+  label { display: block; font-size: 12px; color: var(--mut); margin-bottom: var(--s1); }
+  input, select {
+    width: 100%; padding: var(--s2) 11px; background: var(--panel2); color: var(--txt);
+    border: 1px solid var(--line); border-radius: var(--s2); font: inherit; font-size: 15px;
+    outline: none; transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  input::placeholder { color: #838ba0; }
+  input:focus-visible, select:focus-visible { border-color: var(--acc); box-shadow: var(--ring); }
+
+  button {
+    font: inherit; padding: var(--s2) var(--s4); border-radius: var(--s2);
+    border: 1px solid var(--acc); background: var(--acc); color: var(--on-accent);
+    font-weight: 600; font-size: 15px; cursor: pointer;
+    transition: filter var(--dur) var(--ease), transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: translateY(1px); }
+  button:focus-visible { outline: none; box-shadow: var(--ring); }
+  button.ghost { background: transparent; color: var(--acc); }
+  button.mini { padding: 6px var(--s3); font-size: 12px; min-height: 32px; }
+  @media (pointer: coarse) { button.mini { min-height: 44px; } }
+  button:disabled { opacity: .5; cursor: default; filter: none; transform: none; }
+
+  .status { margin: var(--s3) 2px 0; color: var(--mut); font-size: 12px; min-height: 18px; }
+  .status.err { color: var(--danger); }
+  .status.ok { color: var(--st-offre); }
+
+  .table-wrap { overflow-x: auto; margin-top: var(--s4); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: var(--s3) var(--s3); border-bottom: 1px solid var(--line); font-size: 15px; vertical-align: middle; }
+  th { vertical-align: bottom; }
+  th {
+    font-family: "Bricolage Grotesque", "IBM Plex Sans", sans-serif;
+    color: var(--mut); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+  }
+  tbody tr { transition: background var(--dur) var(--ease); }
+  tbody tr:hover td { background: var(--panel2); }
+  .pager { display: flex; align-items: center; justify-content: center; gap: var(--s4); margin-top: var(--s4); flex-wrap: wrap; }
+  .pager-info { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; color: var(--mut); font-variant-numeric: tabular-nums; }
+  .pager button[disabled] { opacity: .4; cursor: default; }
+  a { color: var(--acc); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  a:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
+  .co { color: var(--mut); font-size: 12px; }
+  .title-cell { max-width: 420px; }
+  .title-cell a { overflow-wrap: anywhere; }
+  /* Anchor the action cluster to the right so the destructive Delete keeps a stable column
+     even when the optional relance icon widens the cluster on "à relancer" rows. */
+  .cell-actions { white-space: nowrap; display: flex; gap: var(--s2); align-items: center; justify-content: flex-end; }
+  td input, td select { padding: 5px 7px; font-size: 12px; }
+  .muted { color: var(--mut); }
+  .row-flex { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
+  .hidden { display: none; }
+  .empty { padding: 48px var(--s5); text-align: center; color: var(--mut); }
+  .empty h3 { font-family: "Bricolage Grotesque", sans-serif; color: var(--txt); font-weight: 600; margin: 0 0 var(--s2); font-size: 15px; }
+  code { background: var(--panel2); padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+
+  /* Status dot — semantic state indicator */
+  .st-wrap { display: flex; align-items: center; gap: var(--s2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--st-todo); }
+  .dot.st-a-postuler { background: var(--st-todo); }
+  .dot.st-postule   { background: var(--st-postule); }
+  .dot.st-relance   { background: var(--st-relance); }
+  .dot.st-entretien { background: var(--st-entretien); }
+  .dot.st-offre     { background: var(--st-offre); box-shadow: 0 0 0 3px rgba(123,216,143,.18); }
+  .dot.st-refuse    { background: var(--st-refuse); }
+  .dot.st-abandonne { background: var(--st-abandon); }
+
+  /* Tracker funnel — sense of momentum (à postuler → entretien → offre) */
+  .funnel { display: flex; gap: 2px; margin: var(--s4) 0 0; height: 6px; border-radius: 999px; overflow: hidden; }
+  .funnel span { transition: flex-grow var(--dur) var(--ease); min-width: 2px; }
+  .funnel-legend { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s2); font-size: 12px; color: var(--mut); }
+  .funnel-legend .li { display: flex; align-items: center; gap: 6px; }
+
+  /* Undo toast */
+  .toast {
+    position: fixed; left: 50%; bottom: var(--s5); transform: translateX(-50%) translateY(8px);
+    background: var(--panel2); border: 1px solid var(--line); color: var(--txt);
+    padding: var(--s3) var(--s4); border-radius: 12px; display: flex; align-items: center; gap: var(--s4);
+    box-shadow: 0 8px 30px rgba(0,0,0,.4); opacity: 0; pointer-events: none;
+    transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); z-index: 200;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+
+  /* Tab-panel crossfade */
+  section[role="tabpanel"] { animation: fade var(--dur) var(--ease); }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+
+  /* Assistant modal — Claude-powered fit / dossier / entretien */
+  .modal.hidden, .modal-backdrop.hidden { display: none; }
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 300; }
+  .modal {
+    position: fixed; z-index: 301; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48px);
+    display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: 0 8px 30px rgba(0,0,0,.4);
+  }
+  .asst-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4);
+    padding: var(--s4) var(--s5); border-bottom: 1px solid var(--line);
+  }
+  .asst-head h2 {
+    font-family: "Bricolage Grotesque", "IBM Plex Sans", sans-serif;
+    font-size: 15px; font-weight: 700; margin: 2px 0 0; color: var(--txt); line-height: 1.2;
+  }
+  .asst-head .label { font-size: 12px; color: var(--mut); line-height: 1.2; }
+  .asst-head .label:empty { display: none; }
+  .asst-body { padding: var(--s4) var(--s5) var(--s5); overflow-y: auto; }
+  .asst-log {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; line-height: 1.7;
+    color: var(--mut); background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 8px; padding: var(--s3); max-height: 200px; overflow-y: auto;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .asst-log.done { display: none; }
+  .asst-result { margin-top: var(--s4); color: var(--txt); font-size: 15px; line-height: 1.55; }
+  .asst-result:empty { margin-top: 0; }
+  .asst-result h2, .asst-result h3 {
+    font-family: "Bricolage Grotesque", "IBM Plex Sans", sans-serif;
+    font-size: 15px; font-weight: 700; margin: var(--s4) 0 var(--s2); color: var(--txt);
+  }
+  .asst-result ul { margin: var(--s2) 0; padding-left: var(--s5); }
+  .asst-result li { margin: 2px 0; }
+  .asst-result strong { color: var(--txt); font-weight: 600; }
+  .asst-result .why-head { font-family: "Bricolage Grotesque","IBM Plex Sans",sans-serif;
+    font-weight: 700; color: var(--txt); margin: var(--s4) 0 var(--s1); }
+  .asst-result .why-head:first-child { margin-top: 0; }
+  .asst-result em { color: var(--txt); font-style: italic; }
+  .asst-result code { background: var(--panel2); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+  .asst-intro { margin: 0; color: var(--mut); font-size: 13px; line-height: 1.55; }
+  .asst-files { margin-top: var(--s4); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+  .asst-files-head { flex-basis: 100%; display: flex; align-items: center; gap: 6px; font-size: 12px;
+    font-weight: 600; color: var(--st-offre); margin-bottom: var(--s1); }
+  .asst-files-head svg.ic { width: 14px; height: 14px; }
+  .asst-files a {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px var(--s3);
+    border: 1px solid var(--acc); border-radius: 8px; font-size: 12px;
+  }
+  .spin { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    border: 2px solid var(--line); border-top-color: var(--acc); animation: sp .7s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+
+  /* Keyboard-shortcuts help */
+  .kbd-list { margin: 0; display: flex; flex-direction: column; gap: var(--s3); }
+  .kbd-list > div { display: flex; align-items: baseline; gap: var(--s4); }
+  .kbd-list dt { flex: none; display: flex; gap: 5px; min-width: 96px; }
+  .kbd-list dd { margin: 0; color: var(--mut); font-size: 14px; }
+  kbd { font-family: var(--mono); font-size: 12px; color: var(--txt);
+    background: var(--panel2); border: 1px solid var(--line); border-bottom-width: 2px;
+    border-radius: 4px; padding: 2px 7px; min-width: 20px; text-align: center; line-height: 1.3; }
+
+  /* ============ Redesign : instrument d'atelier, enrichi ============ */
+  /* Header : marque + pouls de la recherche (hero = l'état, pas un chiffre isolé) */
+  .header-inner { justify-content: flex-start; }
+  .brand { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+  .mark { width: 30px; height: 30px; flex: none; color: var(--acc); display: block; }
+  .mark svg { width: 100%; height: 100%; display: block; }
+  .brand .txt { min-width: 0; }
+  .brand .txt h1 { line-height: 1; }
+
+  /* Telemetry readout — the signature: the 24/7 radar as a live cockpit gauge. */
+  .telemetry {
+    display: flex; align-items: center; gap: var(--s3); flex: none; margin-left: auto;
+    padding: 7px var(--s3) 7px 11px; border: 1px solid var(--line);
+    border-radius: 999px; background: var(--panel);
+    font-family: var(--mono); font-size: 12px; color: var(--mut);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .telemetry .tlabel { color: var(--txt); letter-spacing: .04em; }
+  .telemetry .tsep { color: var(--line); }
+  .telemetry b { color: var(--txt); font-weight: 600; }
+  .telemetry .tdot {
+    width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--st-vacant);
+  }
+  .telemetry .tdot.on { background: var(--st-offre); animation: radarPulse 1.8s var(--ease) infinite; }
+  .telemetry .tshort { display: none; }        /* desktop shows the full readout */
+  /* Below ~760px the verbose readout crowds the 30px wordmark (it wraps to two lines);
+     switch to the compact form early so the brand keeps one line. */
+  @media (max-width: 760px) {
+    .telemetry .tfull { display: none; }
+    .telemetry .tshort { display: inline; }
+  }
+  @media (max-width: 620px) {
+    .header-inner { padding: var(--s3) var(--s4); flex-wrap: wrap; row-gap: var(--s2); }
+    main { padding-left: var(--s4); padding-right: var(--s4); }   /* denser + aligned with header */
+    /* Countdown stays visible, in a compact form (↻ 46 min) so the pill never overflows. */
+    .telemetry { font-size: 11px; gap: var(--s2); margin-left: 0; }   /* wraps under the brand, left-aligned */
+    .telemetry .tfull { display: none; }
+    .telemetry .tshort { display: inline; }
+    .brand .txt .sub { display: none; }
+  }
+  svg.ic { width: 15px; height: 15px; flex: none; stroke: currentColor; fill: none;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Buttons carry icons now */
+  button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+  button.mini svg.ic { width: 14px; height: 14px; }
+  /* Secondary actions stay quiet (muted); accent is earned on hover — keeps the one-accent-voice rare */
+  /* `.act` doit suffire à rendre un bouton discret. Il ne remettait pas le FOND :
+     « ↻ Scanner maintenant » et « 📤 Envoyer le rapport », déclarés `mini act` sans
+     `ghost`, héritaient du fond accent tout en passant leur texte en gris muté, soit
+     du gris sur du bleu, illisible. Le fond fait partie du fait d'être secondaire. */
+  .act { color: var(--mut) !important; border-color: var(--line) !important;
+         background: transparent !important; }
+  .act:hover { color: var(--acc) !important; border-color: var(--acc) !important; }
+
+  /* Section heading above content blocks */
+  .sec-head { display: flex; align-items: baseline; gap: var(--s3); margin: 0 2px var(--s3); }
+  .sec-head h2 { font-family: "Bricolage Grotesque","IBM Plex Sans",sans-serif;
+    font-size: 15px; font-weight: 700; margin: 0; color: var(--txt); }
+  .sec-head .hint { font-size: 12px; color: var(--mut); }
+
+  /* Momentum pipeline — the signature (à postuler → relancé → entretien → offre) */
+  .pipeline { display: flex; align-items: stretch; gap: 0; margin: var(--s2) 0 0; }
+  .stage {
+    flex: 1 1 0; min-width: 0; padding: var(--s3) var(--s4);
+    background: var(--panel2); border: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 2px; position: relative;
+    transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+  }
+  .stage:first-child { border-top-left-radius: var(--radius); border-bottom-left-radius: var(--radius); }
+  .stage:last-child  { border-top-right-radius: var(--radius); border-bottom-right-radius: var(--radius); }
+  .stage + .stage { border-left: none; }
+  .stage .s-top { display: flex; align-items: center; gap: 7px; }
+  .stage .s-name { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); }
+  .stage .s-count { font-family: "Bricolage Grotesque","IBM Plex Sans",sans-serif;
+    font-size: 15px; font-weight: 700; color: var(--txt); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .stage.vacant .s-count { color: var(--st-vacant); }
+  .stage.active { background: var(--panel); }
+  .stage.lead { border-color: var(--acc); z-index: 1; }
+  .stage.win  { border-color: var(--st-offre); background: rgba(123,216,143,.06); z-index: 1; }
+  /* A stage with rows filters the tracker on click; selection borrows the accent (selection is an allowed accent use). */
+  .stage.clickable { cursor: pointer; transition: background .16s ease; }
+  .stage.clickable:hover { background: var(--panel2); }
+  .stage.selected { border-color: var(--acc); background: rgba(110,168,254,.10); box-shadow: inset 0 0 0 1px var(--acc); z-index: 2; }
+  .stage.clickable:focus-visible { outline: none; box-shadow: var(--ring); z-index: 3; }
+  .stage .arrow { position: absolute; right: -7px; top: 50%; transform: translateY(-50%);
+    color: var(--st-abandon); z-index: 2; background: var(--panel); border-radius: 50%; }
+  .stage:last-child .arrow { display: none; }
+  .pipeline-foot { margin-top: var(--s3); display: flex; gap: var(--s4); font-size: 12px; color: var(--mut); }
+  .pipeline-foot .li { display: flex; align-items: center; gap: 6px; }
+  .pipeline-foot .li[role="button"] { cursor: pointer; }
+  .pipeline-foot .li[role="button"]:hover { color: var(--ink); }
+  .pipeline-foot .li.selected { color: var(--acc); }
+  .pipeline-foot .li[role="button"]:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
+  /* Narrow: a compact vertical list (never a 2×2 metric-tile grid) */
+  @media (max-width: 640px) {
+    .pipeline { flex-direction: column; gap: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+    .stage {
+      flex: 0 0 auto; border: none !important; border-radius: 0 !important;
+      border-bottom: 1px solid var(--line) !important; background: var(--panel2);
+      flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s3);
+      padding: 10px var(--s4);
+    }
+    .stage:last-child { border-bottom: none !important; }
+    .stage .arrow { display: none; }
+    .stage .s-count { font-size: 15px; }
+    .stage.lead { background: rgba(110,168,254,.06); }
+    .stage.win  { background: rgba(123,216,143,.06); }
+  }
+
+  /* Loading skeleton — a calm placeholder grid while the search resolves */
+  .skel-card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3);
+  }
+  .skel { position: relative; overflow: hidden; background: var(--panel2); border-radius: var(--s1); }
+  .skel::after {
+    content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.05), transparent);
+    animation: skelShine 1.3s var(--ease) infinite;
+  }
+  @keyframes skelShine { to { transform: translateX(100%); } }
+  .skel-line { height: 11px; }
+  .skel-meta { display: flex; gap: 6px; }
+  .skel-chip { height: 20px; width: 74px; border-radius: 999px; }
+  .skel-foot { margin-top: auto; padding-top: var(--s3); border-top: 1px solid var(--line); }
+  .skel-btn { height: 32px; border-radius: var(--s2); }
+  @media (prefers-reduced-motion: reduce) { .skel::after { animation: none; } }
+
+  /* "Load more" — a quiet, full-width ghost control below the grid */
+  .load-more { margin: var(--s4) 0 var(--s2); text-align: center; }
+  .load-more .load-end { color: var(--mut); font-size: 12px; }
+
+  /* Search results — cards, not a bare table */
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--s3); align-items: stretch; }
+  .jobcard {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3);
+    transition: border-color var(--dur) var(--ease), transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .jobcard:hover { border-color: #3a4152; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,0,0,.28); }
+  /* Clamp titles to 2 lines so one very long title cannot blow up a whole row's height. */
+  .jobcard .jc-title { font-family: "Bricolage Grotesque","IBM Plex Sans",sans-serif;
+    font-size: 15px; font-weight: 700; color: var(--txt); line-height: 1.25;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .jobcard .jc-title a { color: inherit; }
+  .jobcard .jc-co { color: var(--mut); font-size: 12px; margin-top: -6px; }
+  .jc-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--mut);
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+  .chip.num { font-variant-numeric: tabular-nums; }
+  .chip svg.ic { width: 13px; height: 13px; }
+  .jc-actions { margin-top: auto; display: flex; flex-direction: column; gap: var(--s2); padding-top: var(--s3);
+    border-top: 1px solid var(--line); }
+  .jc-actions .postuler-btn { width: 100%; }
+  .jc-actions .postuler-btn:hover { background: rgba(110,168,254,.10); }
+  .jc-asst { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .jc-asst button { flex: 1 1 auto; padding-left: 8px; padding-right: 8px; }
+  .chip.chip-new { background: var(--acc); color: var(--on-accent); border-color: var(--acc); font-weight: 600; }
+  /* "Au suivi" : marqueur d'état (offre déjà dans le suivi). Texte muté, check vert = repère « fait »
+     scannable dans la grille pour ne pas re-postuler deux fois. Pas d'accent (état, pas action). */
+  .chip.chip-tracked svg.ic { color: var(--st-offre); }
+  /* Navigation inter-pages : discrète, la page courante seule est encadrée. */
+  nav.sites { display: flex; gap: var(--s2); flex-wrap: wrap; margin-top: 2px; }
+  nav.sites a { color: var(--mut); text-decoration: none; font-size: 12px;
+                padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; }
+  nav.sites a:hover { color: var(--txt); border-color: var(--line); }
+  nav.sites a[aria-current="page"] { color: var(--txt); border-color: var(--acc); }
+  nav.sites a:focus-visible { outline: none; box-shadow: var(--ring); }
+  /* Ancienneté de l'annonce : état, pas action. Ambre au-delà de 45 j, muet si le
+     board ne donne aucune date (l'ignorance se dit, elle ne s'invente pas). */
+  .chip.chip-vieille { color: var(--st-entretien); border-color: var(--st-entretien); }
+  .chip.chip-sansdate { color: var(--st-vacant); font-style: italic; }
+  /* La provenance : une information de contexte, donc muette. Elle ne concurrence ni
+     l'état « Au suivi » ni l'ancienneté. */
+  .chip.chip-source { font-family: var(--mono); font-size: 11px; color: var(--st-vacant); }
+  .chip.chip-loin { color: var(--st-entretien); border-color: var(--st-entretien); }
+  .chip.chip-horslimite { color: var(--st-refuse); border-color: var(--st-refuse); }
+  /* Peu de candidatures : un avantage, donc la teinte des bonnes nouvelles. Rare par
+     nature, il ne risque pas de banaliser la couleur. */
+  .chip.chip-rare { color: var(--st-offre); border-color: var(--st-offre); }
+  .chip.chip-mail { color: var(--st-postule); border-color: var(--line); }
+  .chip.chip-paie { font-family: var(--mono); font-size: 11px; color: var(--st-offre); }
+  /* Relance surfacing in the tracker (row tint + coloured relance action; the old inline
+     text tag was removed — it inflated the Date column). */
+  .trk-relance { background: rgba(123,167,208,.06); }
+  .relance-chip { cursor: pointer; color: var(--st-relance); border-color: var(--st-relance); background: var(--panel); font-weight: 600; }
+  .relance-chip.on { background: rgba(123,167,208,.16); }
+  .relance-chip:hover { filter: brightness(1.1); }
+  .relance-chip:focus-visible { outline: none; box-shadow: var(--ring); }
+
+  /* Inline fit reasoning — the "why" behind a verdict, from the stored analysis */
+  /* La recommandation : du texte lu, donc en style de lecture, pas en style
+     d'interface. Elle occupe le creux que laissait la grille à hauteur égale au lieu
+     de le laisser vide. */
+  .jc-reco {
+    margin: 0; font-size: 13px; line-height: 1.5; color: var(--mut);
+    border-left: 2px solid var(--line); padding-left: var(--s3);
+  }
+  /* Les raisons du classement, quand il n'y a pas de recommandation de fit à afficher
+     (résultats de recherche : pas encore évalués). Même registre que .jc-reco. */
+  .jc-raisons { margin: 0; font-size: 12px; color: var(--st-vacant); display: flex; gap: 6px; flex-wrap: wrap; }
+  .jc-raisons .jc-frein { color: var(--st-refuse); }
+  .jc-why-btn {
+    display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+    font: inherit; font-size: 12px; color: var(--mut); background: none; border: none;
+    padding: 2px 0; cursor: pointer;
+  }
+  .jc-why-btn:hover { color: var(--acc); text-decoration: underline; }
+  .jc-why-btn:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
+  .jc-why-btn svg.ic { width: 13px; height: 13px; }
+  .jc-why-btn .caret { transition: transform var(--dur) var(--ease); }
+  .jc-why-btn[aria-expanded="true"] .caret { transform: rotate(180deg); }
+  .jc-why-panel {
+    font-size: 13px; color: var(--mut); line-height: 1.55;
+    border-left: 1px solid var(--line); padding-left: var(--s3); margin-top: var(--s1);
+  }
+  .jc-why-panel h2, .jc-why-panel h3 { font-family: "IBM Plex Sans", sans-serif; font-size: 13px; margin: var(--s2) 0 var(--s1); color: var(--txt); }
+  .jc-why-panel strong { color: var(--txt); font-weight: 600; }
+  .jc-why-panel ul { margin: var(--s1) 0; padding-left: var(--s4); }
+  .jc-why-panel p { margin: var(--s1) 0; }
+  /* Mobile density — shorter cards, but tap targets stay ≥44px (see pointer:coarse). */
+  @media (max-width: 640px) {
+    .results { gap: var(--s2); }
+    .jobcard { padding: var(--s3); gap: var(--s2); }
+    .jobcard .jc-title { font-size: 14px; }
+    .jc-meta { gap: 4px; }
+    .jc-meta .chip { font-size: 11px; padding: 2px 8px; }
+    .jc-actions { padding-top: var(--s2); gap: var(--s2); }
+    .jc-asst button { font-size: 11px; }
+  }
+
+  /* Tracker table refinements */
+  /* Sortable column headers — a header-styled button, sort arrow + aria-sort on the th. */
+  .th-sort { font: inherit; background: none; border: none; padding: 0; margin: 0; cursor: pointer;
+    color: inherit; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+  .th-sort:hover, .th-sort.on { color: var(--txt); }
+  .th-sort:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
+  .trk-status { width: auto !important; min-width: 138px; padding-right: 26px !important; }
+  .trk-fit { width: 62px !important; }
+  td input { width: 100%; }
+  /* Give the real content columns room (Date is now compact, actions right-anchored). */
+  td input[data-k="company"], td input[data-k="role"] { min-width: 150px; }
+  td input[data-k="notes"] { min-width: 120px; }
+  /* Date cell stays a calm text display, but is click-to-edit so a back-dated manual entry
+     gets the right relance clock. Swaps to a native date picker on click/Enter. */
+  .trk-date { cursor: pointer; }
+  .trk-date:hover { color: var(--txt); }
+  .trk-date:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
+  .trk-date-edit { color-scheme: dark; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; border: 1px solid transparent; white-space: nowrap;
+  }
+  .del-btn { color: var(--danger) !important; border-color: transparent !important; }
+  .del-btn:hover { border-color: var(--danger) !important; }
+  .cell-actions .sep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 2px; }
+  .cell-actions .src-link { display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; min-height: 32px; padding: 0; border: 1px solid var(--line); border-radius: var(--s2); color: var(--mut); }
+  .cell-actions a.src-link:hover { color: var(--acc); border-color: var(--acc); }
+  .cell-actions .src-empty { opacity: .3; cursor: default; pointer-events: none; }
+  /* Dense table: assistant + delete actions are icon-only squares (labels would crush the
+     Entreprise / Poste / Notes columns). Tooltips carry the meaning; cards keep their labels. */
+  .cell-actions .tasst-btn, .cell-actions .del-btn, .cell-actions .relancer-btn, .cell-actions .dossier-dl, .cell-actions .relance-mail-btn { width: 32px; min-height: 32px; padding: 0; flex: none; }
+  .cell-actions .tasst-btn svg.ic, .cell-actions .del-btn svg.ic, .cell-actions .relancer-btn svg.ic, .cell-actions .dossier-dl svg.ic, .cell-actions .relance-mail-btn svg.ic { width: 15px; height: 15px; }
+  /* Relance action carries the relance status hue — its presence + colour flags the row
+     (replaces the old inline "à relancer" text tag that inflated the Date column). */
+  .cell-actions .relancer-btn { color: var(--st-relance); border-color: var(--st-relance); background: transparent; }
+  .cell-actions .relancer-btn:hover { background: rgba(123,167,208,.14); }
+  @media (pointer: coarse) {
+    .cell-actions .src-link, .cell-actions .tasst-btn, .cell-actions .del-btn, .cell-actions .relancer-btn, .cell-actions .dossier-dl, .cell-actions .relance-mail-btn { width: 40px; min-height: 40px; }
+  }
+
+  /* Empty states get an icon */
+  .empty svg.big { width: 34px; height: 34px; stroke: var(--mut); fill: none; stroke-width: 1.5;
+    stroke-linecap: round; stroke-linejoin: round; margin-bottom: var(--s3); opacity: .8; }
+
+  /* Batch fit : selection au clic sur la carte + results board */
+  .jobcard { cursor: pointer; }
+  .jobcard:focus-visible { outline: none; box-shadow: var(--ring); }
+  .jobcard.sel { border-color: var(--acc); background: rgba(110,168,254,.07); }
+  .jobcard.sel:hover { border-color: var(--acc); }
+  .selbar {
+    position: fixed; left: 50%; bottom: var(--s5); transform: translateX(-50%) translateY(8px);
+    display: flex; align-items: center; gap: var(--s4); z-index: 250;
+    background: var(--panel2); border: 1px solid var(--acc); border-radius: 999px;
+    padding: var(--s2) var(--s3) var(--s2) var(--s5); box-shadow: 0 8px 30px rgba(0,0,0,.4);
+    opacity: 0; pointer-events: none; transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+  }
+  .selbar.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+  .selbar .cnt { font-size: 13px; color: var(--txt); font-variant-numeric: tabular-nums; }
+  .selbar .cnt b { font-weight: 700; }
+  .modal.wide { width: min(880px, calc(100vw - 32px)); }
+  .bitem { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: var(--s2); overflow: hidden; }
+  .bitem-row { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); }
+  .bitem-row .b-main { flex: 1; min-width: 0; }
+  .bitem-row .b-title { font-weight: 600; color: var(--txt); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bitem-row .b-co { font-size: 12px; color: var(--mut); }
+  .bverdict { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700;
+    padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; flex: none; }
+  .bverdict.v-fort   { color: var(--st-offre); border-color: var(--st-offre); }
+  .bverdict.v-moyen  { color: var(--st-entretien); border-color: var(--st-entretien); }
+  .bverdict.v-faible { color: var(--st-refuse); border-color: var(--st-refuse); }
+  .bverdict.v-run    { color: var(--mut); }
+  .bverdict.v-err    { color: var(--danger); border-color: var(--danger); }
+  .bitem-report { border-top: 1px solid var(--line); padding: var(--s3) var(--s4); background: var(--panel2); font-size: 14px; }
+  .bitem-report:not(.open) { display: none; }
+  .batch-head-stats { font-size: 12px; color: var(--mut); margin-bottom: var(--s2); }
+  .batch-filter { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s3); }
+  .batch-filter:empty { display: none; }
+  .fchip {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+    padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line); background: transparent;
+    color: var(--mut); cursor: pointer; transition: opacity var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  }
+  .fchip .fdot { width: 8px; height: 8px; border-radius: 50%; }
+  .fchip[aria-pressed="false"] { opacity: .4; text-decoration: line-through; }
+  .fchip:focus-visible { outline: none; box-shadow: var(--ring); }
+  .batch-empty { padding: var(--s5); text-align: center; color: var(--mut); font-size: 13px; }
+
+  /* Fit badge on cards + dashboard fit filter */
+  .chip.fit-fort   { color: var(--st-offre); border-color: var(--st-offre); }
+  .chip.fit-moyen  { color: var(--st-entretien); border-color: var(--st-entretien); }
+  .chip.fit-faible { color: var(--st-refuse); border-color: var(--st-refuse); }
+  .res-tools { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+  .refine {
+    display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap;
+    margin: 0 2px var(--s4); padding: var(--s3); background: var(--panel);
+    border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .refine .refine-txt { width: 240px; max-width: 100%; }
+  .refine select { width: auto; min-width: 130px; }
+  .refine .switch { margin-left: auto; }
+  @media (max-width: 560px) { .refine .refine-txt { width: 100%; } .refine .switch { margin-left: 0; } }
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mut); cursor: pointer; margin: 0; }
+  .switch input {
+    appearance: none; -webkit-appearance: none; width: 34px; height: 20px; flex: none; border-radius: 999px;
+    background: var(--panel2); border: 1px solid var(--line); position: relative; cursor: pointer;
+    transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  }
+  .switch input::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--mut); transition: transform var(--dur) var(--ease), background var(--dur) var(--ease);
+  }
+  .switch input:checked { background: var(--acc); border-color: var(--acc); }
+  .switch input:checked::after { transform: translateX(14px); background: var(--on-accent); }
+  .switch input:focus-visible { outline: none; box-shadow: var(--ring); }
+
+  /* Veille radar — status readout as an instrument line, not a hero metric. */
+  .radar-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3) var(--s5); flex-wrap: wrap; }
+  .radar-state { display: inline-flex; align-items: center; gap: var(--s2); font-size: 15px; color: var(--txt); }
+  .radar-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--st-vacant); box-shadow: 0 0 0 4px transparent; }
+  .radar-dot.on { background: var(--st-offre); animation: radarPulse 1.8s var(--ease) infinite; }
+  @keyframes radarPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(123,216,143,.45); }
+    50% { box-shadow: 0 0 0 5px rgba(123,216,143,0); }
+  }
+  .radar-stats { font-family: var(--mono); font-size: 12px; color: var(--mut); font-variant-numeric: tabular-nums; }
+  .radar-sub { margin-top: var(--s3); font-size: 12px; color: var(--mut); line-height: 1.5; }
+
+  /* Radar journal — a quiet, collapsible readout of the 24/7 scanner's recent activity. */
+  .radar-journal { margin-top: var(--s3); border-top: 1px solid var(--line); padding-top: var(--s3); }
+  .radar-journal summary { display: flex; align-items: baseline; gap: var(--s3); cursor: pointer;
+    font-size: 12px; color: var(--mut); list-style: none; user-select: none; }
+  .radar-journal summary::-webkit-details-marker { display: none; }
+  .radar-journal summary::before { content: "▸"; color: var(--mut); transition: transform var(--dur) var(--ease); display: inline-block; }
+  .radar-journal[open] summary::before { transform: rotate(90deg); }
+  .radar-journal summary .jt { color: var(--txt); font-weight: 600; }
+  .radar-journal summary .jhint { color: var(--mut); font-family: var(--mono); font-size: 11px; }
+  .radar-journal summary:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
+  .radar-log { margin: var(--s3) 0 0; font-family: var(--mono); font-size: 12px; line-height: 1.7;
+    color: var(--mut); background: var(--panel2); border: 1px solid var(--line); border-radius: var(--s2);
+    padding: var(--s3); max-height: 220px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+  .radar-log:empty::before { content: "Aucune activité enregistrée pour l'instant."; opacity: .7; }
+
+  /* ===== Suivi (fusionné depuis /suivi) ===== */
+/* Mêmes jetons que le cockpit (DESIGN.sv-md) : c'est le même produit, vu d'un autre
+     angle. L'accent reste rare : il marque l'action en cours, pas la décoration. */
+:root {
+    --bg: #0f1117; --panel: #171a23; --panel2: #1e222e; --line: #2a2f3d;
+    --txt: #e6e8ee; --mut: #9aa2b5; --acc: #6ea8fe; --on-accent: #0b1020;
+    --st-todo: #8b93a7; --st-postule: #a99ae0; --st-relance: #7ba7d0; --st-entretien: #f0b866;
+    --st-test: #d3a2e0; --st-offre: #7bd88f; --st-refuse: #e08b83;
+    --st-silence: #868da0; --st-abandon: #5b6273;
+    --danger: #f0776c;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+    --radius: 12px; --ring: 0 0 0 3px rgba(110,168,254,.45);
+    --ease: cubic-bezier(.22,.61,.36,1); --dur: 160ms;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+#tab-suivi .sv-mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+#tab-suivi h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .09em; color: var(--mut);
+       font-weight: 600; margin: var(--s6) 0 var(--s3); }
+#tab-suivi .sv-panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s4) var(--s5); }
+/* Les chiffres qui disent si ça marche. Pas de hero-metric : ils comptent ensemble. */
+#tab-suivi .sv-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s3); }
+#tab-suivi .sv-kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3) var(--s4); }
+#tab-suivi .sv-kpi .sv-v { font-family: var(--mono); font-size: 24px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+#tab-suivi .sv-kpi .sv-k { font-size: 12px; color: var(--mut); }
+#tab-suivi .sv-kpi .sv-n { font-size: 11px; color: var(--mut); margin-top: 2px; }
+#tab-suivi .sv-kpi.sv-alerte .sv-v { color: var(--st-entretien); }
+#tab-suivi .sv-kpi.sv-bon .sv-v { color: var(--st-offre); }
+/* Entonnoir : chaque segment filtre le tableau. */
+#tab-suivi .sv-pipeline { display: flex; gap: 2px; margin-top: var(--s3); flex-wrap: wrap; }
+#tab-suivi .sv-stage { flex: 1 1 90px; background: var(--panel2); border: 1px solid var(--line);
+           border-radius: 8px; padding: var(--s2) var(--s3); cursor: pointer; text-align: start;
+           font: inherit; color: var(--txt); transition: box-shadow var(--dur) var(--ease); }
+#tab-suivi .sv-stage:hover { border-color: var(--mut); }
+#tab-suivi .sv-stage:focus-visible { outline: none; box-shadow: var(--ring); }
+#tab-suivi .sv-stage[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--acc); }
+#tab-suivi .sv-stage .sv-n { font-family: var(--mono); font-size: 19px; font-variant-numeric: tabular-nums; display: block; }
+#tab-suivi .sv-stage .sv-l { font-size: 11px; color: var(--mut); }
+#tab-suivi .sv-stage.sv-vide .sv-n { color: var(--st-silence); }
+#tab-suivi .sv-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: 1px; }
+#tab-suivi .sv-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); }
+
+@media (max-width: 900px) { #tab-suivi .sv-grid2 { grid-template-columns: 1fr; }
+}svg.sv-chart { display: block; width: 100%; height: auto; overflow: visible; }
+#tab-suivi .sv-legend { display: flex; gap: var(--s4); font-size: 12px; color: var(--mut); margin-top: var(--s2); flex-wrap: wrap; }
+#tab-suivi .sv-legend .sv-li { display: flex; align-items: center; gap: 6px; }
+/* Ce qui demande une action aujourd'hui. */
+#tab-suivi .sv-rappels { display: grid; gap: var(--s2); }
+#tab-suivi .sv-rappel { display: flex; align-items: center; gap: var(--s3); background: var(--panel);
+            border: 1px solid var(--line); border-radius: 8px; padding: var(--s2) var(--s3); font-size: 14px; }
+#tab-suivi .sv-rappel .sv-quand { font-family: var(--mono); font-size: 12px; color: var(--mut); min-width: 88px; }
+#tab-suivi .sv-rappel.sv-urgent { border-color: var(--st-entretien); }
+#tab-suivi .sv-rappel .sv-qui { font-weight: 600; }
+#tab-suivi .sv-rappel .sv-quoi { color: var(--mut); font-size: 13px; }
+#tab-suivi .sv-rappel .sv-fin { margin-left: auto; display: flex; gap: var(--s2); }
+/* Barre d'outils du tableau */
+#tab-suivi .sv-outils { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; margin-bottom: var(--s3); }
+#tab-suivi input, #tab-suivi select, #tab-suivi textarea, #tab-suivi button { font: inherit; font-size: 14px; }
+#tab-suivi input[type=text], #tab-suivi input[type=date], #tab-suivi input[type=email], #tab-suivi select, #tab-suivi textarea {
+    background: var(--panel2); color: var(--txt); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 10px; color-scheme: dark; max-width: 100%;
+  }
+#tab-suivi input:focus-visible, #tab-suivi select:focus-visible, #tab-suivi textarea:focus-visible, #tab-suivi button:focus-visible, #tab-suivi tr:focus-visible, #tab-suivi [tabindex]:focus-visible { outline: none; box-shadow: var(--ring); }
+#tab-suivi button { background: transparent; color: var(--txt); border: 1px solid var(--acc);
+           border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+#tab-suivi button.sv-act { border-color: var(--line); color: var(--mut); }
+#tab-suivi button.sv-act:hover { color: var(--txt); border-color: var(--mut); }
+#tab-suivi button.sv-primaire { background: var(--acc); color: var(--on-accent); border-color: var(--acc); font-weight: 600; }
+#tab-suivi button.sv-mini { padding: 3px 8px; font-size: 13px; }
+#tab-suivi button[disabled] { opacity: .45; cursor: not-allowed; }
+#tab-suivi .sv-grandir { flex: 1 1 200px; }
+#tab-suivi .sv-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+#tab-suivi table { width: 100%; border-collapse: collapse; font-size: 14px; }
+#tab-suivi th { text-align: start; font-size: 11px; text-transform: uppercase; letter-spacing: .07em;
+       color: var(--mut); font-weight: 600; padding: var(--s3); border-bottom: 1px solid var(--line);
+       white-space: nowrap; position: sticky; top: 0; background: var(--panel); }
+#tab-suivi th button { border: none; background: none; color: inherit; font: inherit; padding: 0; cursor: pointer; }
+#tab-suivi td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); vertical-align: middle; }
+#tab-suivi tbody tr { cursor: pointer; }
+#tab-suivi tbody tr:hover { background: var(--panel2); }
+#tab-suivi tbody tr.sv-ouverte { background: var(--panel2); box-shadow: inset 2px 0 0 var(--acc); }
+#tab-suivi tbody tr:last-child td { border-bottom: none; }
+#tab-suivi .sv-co { font-weight: 600; }
+#tab-suivi .sv-po { color: var(--mut); font-size: 13px; }
+#tab-suivi .sv-pastille { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
+#tab-suivi .sv-plat { font-size: 12px; color: var(--mut); font-family: var(--mono); }
+#tab-suivi .sv-trajet { font-family: var(--mono); font-size: 12px; color: var(--mut); }
+#tab-suivi .sv-relance-due { color: var(--st-entretien); font-size: 12px; font-family: var(--mono); }
+#tab-suivi .sv-silence { color: var(--st-silence); font-size: 12px; font-family: var(--mono); }
+#tab-suivi .sv-vide-etat { padding: var(--s6); text-align: center; color: var(--mut); }
+/* La fiche : tout ce que l'utilisateur remplit quand une réponse arrive. */
+#tab-suivi .sv-voile { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 200; display: flex; justify-content: flex-end; }
+#tab-suivi .sv-voile.hidden { display: none; }
+#tab-suivi .sv-fiche { width: min(480px, 100%); height: 100%; overflow-y: auto; background: var(--panel);
+           border-left: 1px solid var(--line); padding: var(--s5); }
+#tab-suivi .sv-fiche h3 { font-family: "Bricolage Grotesque", sans-serif; font-size: 21px; margin: 0 0 2px; letter-spacing: -.02em; }
+#tab-suivi .sv-fiche .sv-poste { color: var(--mut); font-size: 14px; margin: 0 0 var(--s4); }
+#tab-suivi .sv-fiche .sv-ferme { position: absolute; }
+#tab-suivi .sv-champ { margin-bottom: var(--s3); }
+#tab-suivi .sv-champ label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .07em;
+                 color: var(--mut); margin-bottom: 4px; }
+#tab-suivi .sv-champ input, #tab-suivi .sv-champ select, #tab-suivi .sv-champ textarea { width: 100%; }
+#tab-suivi .sv-champ textarea { min-height: 84px; resize: vertical; }
+#tab-suivi .sv-deux { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+#tab-suivi .sv-fiche-tete { display: flex; align-items: flex-start; gap: var(--s3); margin-bottom: var(--s4); }
+#tab-suivi .sv-fiche-tete .sv-x { margin-left: auto; }
+#tab-suivi .sv-fiche-actions { display: flex; gap: var(--s2); flex-wrap: wrap; margin: var(--s4) 0; }
+#tab-suivi .sv-fiche-meta { font-size: 12px; color: var(--mut); border-top: 1px solid var(--line);
+                padding-top: var(--s3); margin-top: var(--s4); }
+#tab-suivi .sv-fiche-meta a { color: var(--acc); }
+#tab-suivi .sv-raccourci { display: flex; gap: var(--s2); flex-wrap: wrap; margin-bottom: var(--s3); }
+#tab-suivi #sv-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 300;
+           background: var(--panel2); border: 1px solid var(--line); border-radius: 999px;
+           padding: 8px 16px; font-size: 14px; display: flex; gap: var(--s3); align-items: center; }
+#tab-suivi #sv-toast.hidden { display: none; }
+#tab-suivi .sv-alerte-doublons { border-color: var(--st-entretien); }
+
+
+@media (max-width: 700px) { #tab-suivi .sv-col-plat, #tab-suivi .sv-col-trajet, #tab-suivi .sv-col-rep { display: none; }
+/* Un rappel tient trois blocs sur une ligne : à 390 px, la rangée de boutons
+       débordait de la page entière. Elle passe dessous plutôt que de pousser. */
+#tab-suivi .sv-rappel { flex-wrap: wrap; }
+#tab-suivi .sv-rappel .sv-fin { margin-left: 0; width: 100%; }
+}
+  /* ===== À postuler (fusionné depuis /postuler) ===== */
+/* Mêmes jetons que le cockpit et le suivi. Cette page avait sa propre palette dorée :
+     trois pages du même produit ressemblaient à trois applications différentes, et
+     chaque passage de l'une à l'autre demandait de réapprendre où regarder. */
+:root {
+    --bg: #0f1117; --panel: #171a23; --panel2: #1e222e; --line: #2a2f3d;
+    --txt: #e6e8ee; --mut: #9aa2b5; --acc: #6ea8fe; --on-accent: #0b1020;
+    --st-offre: #7bd88f; --st-entretien: #f0b866; --st-refuse: #e08b83; --st-silence: #868da0;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+    --radius: 12px; --ring: 0 0 0 3px rgba(110,168,254,.45);
+    --ease: cubic-bezier(.22,.61,.36,1); --dur: 160ms;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+#tab-postuler .ap-mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+#tab-postuler h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .09em; color: var(--mut);
+       font-weight: 600; margin: var(--s6) 0 var(--s3); display: flex; align-items: baseline; gap: var(--s2); }
+#tab-postuler h2 .ap-n { font-family: var(--mono); color: var(--txt); }
+#tab-postuler .ap-outils { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; margin-bottom: var(--s4); }
+#tab-postuler input[type=text] { background: var(--panel2); color: var(--txt); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 12px; font: inherit; font-size: 14px; flex: 1 1 220px; }
+#tab-postuler input:focus-visible, #tab-postuler button:focus-visible, #tab-postuler a:focus-visible { outline: none; box-shadow: var(--ring); }
+/* inline-flex, sinon l'icône se cale sur la ligne de base du texte et flotte au-dessus
+     du libellé. Le bouton est un couple icône + mot, il doit s'aligner comme tel. */
+button { font: inherit; font-size: 14px; background: transparent; color: var(--txt);
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--acc); border-radius: 8px; padding: 6px 12px; cursor: pointer;
+    transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+#tab-postuler button.ap-act { border-color: var(--line); color: var(--mut); }
+#tab-postuler button.ap-act:hover { color: var(--txt); border-color: var(--mut); }
+#tab-postuler button.ap-postule:hover { color: var(--st-offre); border-color: var(--st-offre); }
+#tab-postuler button.ap-supprimer:hover { color: var(--danger); border-color: var(--danger); }
+#tab-postuler button.ap-act[aria-pressed="true"] { color: var(--txt); border-color: var(--acc); }
+#tab-postuler button.ap-mini { padding: 4px 10px; font-size: 13px; }
+#tab-postuler button[disabled] { opacity: .45; cursor: not-allowed; }
+/* Une offre = une carte, et une seule action bleue par carte : ouvrir l'annonce.
+     Supprimer reste une action secondaire : elle écarte ce qui ne convient pas sans
+     faire croire qu'une candidature a été envoyée. */
+#tab-postuler .ap-offre { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: var(--s4) var(--s5); margin-bottom: var(--s3);
+    transition: border-color var(--dur) var(--ease), opacity var(--dur) var(--ease); }
+#tab-postuler .ap-offre:hover { border-color: var(--line); }
+#tab-postuler .ap-offre.ap-faite { opacity: .5; }
+#tab-postuler .ap-offre.ap-bloquee { border-left: 3px solid var(--st-entretien); }
+#tab-postuler .ap-tete { display: flex; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
+#tab-postuler .ap-boite { font-weight: 600; font-size: 16px; letter-spacing: -.01em; }
+#tab-postuler .ap-poste { color: var(--mut); font-size: 14px; margin: 2px 0 var(--s3); }
+#tab-postuler .ap-meta { display: flex; gap: var(--s2); flex-wrap: wrap; margin-left: auto; }
+#tab-postuler .ap-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--mut);
+    border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; white-space: nowrap;
+    font-family: var(--mono); }
+/* Icône vectorielle plutôt qu'emoji : un émoji dépend d'une police installée, et il
+     tombe en carré vide sur les machines qui ne l'ont pas. */
+#tab-postuler .ap-chip svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round; flex: none; }
+#tab-postuler .ap-chip.ap-loin { color: var(--st-entretien); border-color: var(--st-entretien); }
+#tab-postuler .ap-chip.ap-direct { color: var(--st-offre); border-color: var(--line); }
+#tab-postuler .ap-actions { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
+#tab-postuler a.ap-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+    font-size: 14px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line);
+    color: var(--mut); transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+#tab-postuler a.ap-btn:hover { color: var(--txt); border-color: var(--mut); }
+/* Contour accent, #tab-postuler PAS aplat : une liste de vingt-deux offres ferait vingt-deux
+     boutons bleus pleins, et l'accent ne voudrait plus rien dire. Il désigne l'action
+     de la carte, il ne réclame pas l'attention de toute la page. */
+#tab-postuler a.ap-btn.ap-primaire { border-color: var(--acc); color: var(--acc); }
+#tab-postuler a.ap-btn.ap-primaire:hover { background: rgba(110,168,254,.10); color: var(--acc); border-color: var(--acc); }
+#tab-postuler a.ap-btn svg, #tab-postuler button svg { width: 15px; height: 15px; fill: none; stroke: currentColor;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#tab-postuler .ap-mur { font-size: 13px; color: var(--mut); margin-top: var(--s3); padding-top: var(--s3);
+    border-top: 1px solid var(--line); }
+#tab-postuler .ap-blocage { font-size: 13px; color: var(--st-entretien); margin-top: var(--s3); padding: 9px 11px;
+    border: 1px solid color-mix(in srgb, var(--st-entretien) 45%, var(--line)); border-radius: 8px; }
+#tab-postuler details { margin-top: var(--s2); }
+#tab-postuler summary { font-size: 12px; color: var(--mut); cursor: pointer; user-select: none; }
+#tab-postuler summary:hover { color: var(--txt); }
+#tab-postuler pre.ap-recit { white-space: pre-wrap; font: 12px/1.5 var(--mono); color: var(--mut);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: var(--s3); margin: var(--s2) 0 0; max-height: 260px; overflow: auto; }
+#tab-postuler .ap-vide { color: var(--mut); font-size: 14px; padding: var(--s5); text-align: center;
+    border: 1px dashed var(--line); border-radius: var(--radius); }
+#tab-postuler footer { margin-top: var(--s6); padding-top: var(--s4); border-top: 1px solid var(--line);
+    color: var(--mut); font-size: 12px; }
+#tab-postuler #ap-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 200;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 999px;
+    padding: 8px 16px; font-size: 14px; display: flex; gap: var(--s3); align-items: center; }
+#tab-postuler #ap-toast.hidden { display: none; }
+
+
+@media (max-width: 620px) { #tab-postuler .ap-meta { margin-left: 0; }
+}
+
+  /* Ligne de contexte en tête de panneau : elle remplace le sous-titre que ces vues
+     avaient quand elles étaient des pages autonomes. */
+#tab-suivi .sv-entete-ligne, #tab-postuler .ap-entete-ligne {
+    margin: 0 0 var(--s4); color: var(--mut); font-size: 13px;
+  }
+
+  /* Annonce fermée : un état, pas une alerte. Teinte de refus sur la pastille, carte
+     atténuée, mais rien de clignotant : ce n'est pas une urgence, c'est une information. */
+#tab-postuler .ap-chip.ap-fermee { color: var(--st-refuse); border-color: var(--st-refuse); }
+#tab-postuler .ap-offre.ap-morte { opacity: .62; }
+#tab-postuler .ap-offre.ap-morte:hover { opacity: 1; }
+
+  /* Les raisons du classement : une ligne grise, lisible mais qui ne réclame rien.
+     Le frein prend la teinte de refus, sans plus : c'est une nuance, pas une alerte. */
+#tab-postuler .ap-raisons { font-size: 12px; color: var(--mut); margin: 0 0 var(--s3);
+    display: flex; gap: 6px; flex-wrap: wrap; }
+#tab-postuler .ap-raisons .ap-frein { color: var(--st-refuse); }
+#tab-postuler .ap-tri-groupe { display: inline-flex; align-items: center; gap: var(--s2); flex: none; }
+#tab-postuler .ap-tri-lab { font-size: 12px; color: var(--mut); }
+#tab-postuler .ap-tri { background: var(--panel2); color: var(--txt); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; }
+
+  /* L'entonnoir du radar : des chiffres, pas un graphique. Ils se lisent en une ligne
+     et chaque motif porte son explication au survol. */
+  .radar-sub .funnel-line { display: block; }
+  .radar-sub .funnel-line b { color: var(--txt); font-family: var(--mono); }
+  .radar-sub .funnel-line b.win { color: var(--st-offre); }
+  .radar-sub .funnel-ecarts { display: block; margin-top: 3px; color: var(--st-vacant); font-size: 12px; }
+  .radar-sub .funnel-ecarts span { border-bottom: 1px dotted var(--line); cursor: help; }
+
+  /* Les offres écartées : une liste dense, motif à gauche pour qu'on balaie les motifs
+     avant les intitulés. Rien d'alarmant, c'est le travail normal du filtre. */
+  .rejets { display: grid; gap: 2px; max-height: 260px; overflow: auto; }
+  .rejet { display: flex; gap: var(--s3); font-size: 12.5px; padding: 3px 0;
+           border-bottom: 1px solid var(--line); }
+  .rejet:last-child { border-bottom: none; }
+  .rejet .motif { font-family: var(--mono); font-size: 11px; color: var(--st-vacant);
+                  min-width: 148px; flex: none; }
+  .rejet .quoi { color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Relevé de santé des sources : muet par défaut, il n'attire l'œil que quand une
+     source se tait. Un point d'attention permanent cesserait d'en être un. */
+  .radar-sources { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap;
+                   margin-top: var(--s2); font-size: 11px; }
+  .radar-sources .lbl { color: var(--st-vacant); text-transform: uppercase; letter-spacing: .08em; }
+  .radar-sources .src { font-family: var(--mono); color: var(--st-vacant);
+                        border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
+  .radar-sources .src b { color: var(--mut); margin-left: 5px; font-weight: 500; }
+  .radar-sources .src.creuse { color: var(--st-entretien); border-color: var(--line); }
+  .radar-sources .src.muette { color: var(--danger); border-color: var(--danger); }
+  .radar-sources .src.abimee { color: var(--st-entretien); border-color: var(--st-entretien); }
+  .radar-sources .src.muette b { color: var(--danger); }
+
+  /* L'alerte d'évaluation : elle n'apparaît que quand la machine ne peut plus juger.
+     Teinte de danger parce que le radar a l'air de tourner alors qu'il ne conclut rien,
+     et que rien d'autre ne le signale. */
+  .radar-alerte { margin-top: var(--s3); padding: var(--s3) var(--s4); font-size: 13px;
+    border: 1px solid var(--danger); border-radius: var(--radius);
+    background: rgba(240,119,108,.07); color: var(--txt); line-height: 1.5; }
+  .radar-alerte code { font-family: var(--mono); font-size: 12px; color: var(--mut);
+    background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor"><circle cx="16" cy="16" r="9" stroke-width="2"/><circle cx="16" cy="16" r="2.4" fill="currentColor" stroke="none"/><path d="M16 1.5v5M16 25.5v5M1.5 16h5M25.5 16h5" stroke-width="2" stroke-linecap="round"/></svg></span>
+      <div class="txt">
+        <h1>Job Cockpit</h1>
+        <!-- Une seule barre de navigation, les mêmes destinations sur toutes les pages.
+             Le suivi et la liste « à postuler » sont des pages à part entière : elles
+             ne sont plus dupliquées ici. -->
+        <span class="sub">chercher · veiller · postuler · suivre</span>
+      </div>
+    </div>
+    <div class="telemetry" id="telemetry" role="status" aria-live="polite" aria-label="État du radar de veille">
+      <span class="tdot" id="telDot" aria-hidden="true"></span>
+      <span class="tlabel">RADAR</span>
+      <span class="tsep" aria-hidden="true">·</span>
+      <span><b id="telCount">0</b> retenues</span>
+      <span class="tfull" id="telFull"></span>
+      <span class="tshort" id="telShort" aria-hidden="true"></span>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="tabs-row">
+    <div class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" id="tab-btn-search" aria-controls="tab-search" aria-selected="true">Recherche</button>
+      <button class="tab" role="tab" id="tab-btn-veille" aria-controls="tab-veille" aria-selected="false" tabindex="-1">Veille <span class="badge num" id="veilleCount">0</span></button>
+      <button class="tab" role="tab" id="tab-btn-postuler" aria-controls="tab-postuler" aria-selected="false" tabindex="-1">À postuler <span class="badge num" id="postulerCount">0</span></button>
+      <button class="tab" role="tab" id="tab-btn-suivi" aria-controls="tab-suivi" aria-selected="false" tabindex="-1">Suivi <span class="badge num" id="suiviCount">0</span></button>
+    </div>
+    <button class="kbd-hint" id="kbdBtn" type="button" aria-label="Afficher les raccourcis clavier" title="Raccourcis clavier ( ? )">?</button>
+  </div>
+
+  <!-- SEARCH -->
+  <section id="tab-search" role="tabpanel" aria-labelledby="tab-btn-search">
+    <div class="panel">
+      <form class="search" id="searchForm">
+        <div class="field"><label for="q">Mot-clé / rôle</label><input id="q" placeholder="intitulé, techno, entreprise…" list="qhist" autocomplete="off" /><datalist id="qhist"></datalist></div>
+        <div class="field"><label for="location">Lieu</label><input id="location" value="France" /></div>
+        <div class="field"><label for="remote">Télétravail</label>
+          <select id="remote"><option value="">Tous</option><option value="remote">Remote</option><option value="hybrid">Hybride</option><option value="onsite">Sur site</option></select>
+        </div>
+        <div class="field"><label for="jobage">Ancienneté</label>
+          <!-- Défaut = 30 j. « Toutes » laissait LinkedIn remonter des annonces
+               vieilles de plusieurs années : une recherche sans borne d'âge ne rend
+               pas service, elle noie les offres vivantes. Le choix reste possible,
+               mais il devient explicite. -->
+          <select id="jobage"><option value="1">24 h</option><option value="7">7 j</option><option value="14">14 j</option><option value="30" selected>30 j</option><option value="">Toutes (même très anciennes)</option></select>
+        </div>
+        <div class="field"><label for="limit">Max</label><input id="limit" type="number" min="1" max="50" value="20" /></div>
+        <div class="field"><button type="submit" id="searchBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Rechercher</button></div>
+      </form>
+      <div class="status" id="searchStatus" role="status" aria-live="polite"></div>
+    </div>
+    <div id="resultsWrap"></div>
+  </section>
+
+  <!-- VEILLE (radar 24/7) -->
+  <section id="tab-veille" role="tabpanel" aria-labelledby="tab-btn-veille" class="hidden" tabindex="0">
+    <div class="panel">
+      <div class="radar-head">
+        <div class="radar-state" id="radarState">
+          <span class="radar-dot" id="radarDot" aria-hidden="true"></span>
+          <span id="radarPhase">Chargement…</span>
+        </div>
+        <div class="radar-stats" id="radarStats"></div>
+      </div>
+      <div class="radar-sub" id="radarSub"></div>
+      <div class="radar-alerte" id="radarAlerte" hidden></div>
+      <div class="radar-sources" id="radarSources"></div>
+      <details class="radar-journal" id="radarJournal">
+        <summary><span class="jt">Journal du radar</span><span class="jhint" id="radarLogHint"></span></summary>
+        <pre class="radar-log" id="radarLog" aria-label="Journal d'activité du radar"></pre>
+      </details>
+      <details class="radar-journal" id="radarRejets">
+        <summary><span class="jt">Offres écartées</span><span class="jhint" id="radarRejetsHint"></span></summary>
+        <div class="rejets" id="radarRejetsListe" aria-label="Offres écartées par le radar et motif"></div>
+      </details>
+    </div>
+    <div class="sec-head" style="justify-content:space-between; align-items:baseline; gap:var(--s3); flex-wrap:wrap;">
+      <div class="row-flex" style="gap:var(--s3)"><h2>Sélection</h2><span class="hint" id="radarSelHint"></span></div>
+      <div class="row-flex" style="gap:var(--s4)">
+        <button class="mini act" id="rescanBtn" type="button" title="Lancer un cycle de scan tout de suite au lieu d'attendre l'heure">↻ Scanner maintenant</button>
+        <button class="mini act" id="reportBtn" type="button" title="Envoyer maintenant le rapport des offres fortes non postulées sur ton canal de notification (envoi auto chaque jour à 8h)">📤 Envoyer le rapport</button>
+        <button class="mini" id="postulerAll" hidden>Postuler à toutes</button>
+        <label class="switch"><input type="checkbox" id="radarSuivies" checked> Masquer ce qui est déjà au suivi</label>
+        <label class="switch"><input type="checkbox" id="radarMoyen"> Voir aussi « Moyen »</label>
+      </div>
+    </div>
+    <div class="results" id="radarGrid"></div>
+  </section>
+
+  <!-- TRACKER -->
+
+  <section id="tab-postuler" role="tabpanel" aria-labelledby="tab-btn-postuler" class="hidden" tabindex="0">
+  <p class="ap-entete-ligne" id="ap-sous">chargement…</p>
+
+  <div class="ap-outils">
+    <input type="text" id="ap-q" placeholder="Filtrer : entreprise, poste…" aria-label="Filtrer la file">
+    <button class="ap-act ap-mini" id="ap-filtreDirect" aria-pressed="false" title="N'afficher que les offres dont l'adresse du formulaire est connue">Lien direct</button>
+    <button class="ap-act ap-mini" id="ap-filtreProche" aria-pressed="false" title="Écarter ce qui est à plus de 20 km">Proche</button>
+    <span class="ap-tri-groupe"><label class="ap-tri-lab" for="ap-tri">Ordre</label>
+    <select id="ap-tri" class="ap-tri" title="Par quoi commencer">
+      <option value="priorite">Priorité</option>
+      <option value="trajet">Trajet le plus court</option>
+      <option value="fraicheur">Annonce la plus fraîche</option>
+      <option value="entreprise">Entreprise</option>
+    </select></span>
+  </div>
+  <div id="ap-corps"></div>
+  <footer id="ap-pied"></footer>
+  <div id="ap-toast" class="hidden" role="status"><span id="ap-toastMsg"></span><button class="ap-act ap-mini" id="ap-toastUndo" hidden>Annuler</button></div>
+
+
+
+  </section>
+
+  <section id="tab-suivi" role="tabpanel" aria-labelledby="tab-btn-suivi" class="hidden" tabindex="0">
+  <p class="sv-entete-ligne" id="sv-entete">chargement…</p>
+
+  <div id="sv-doublonsBanner" class="sv-panel sv-alerte-doublons" hidden style="margin-bottom:var(--s4)">
+    <strong id="sv-doublonsTexte"></strong>
+    <div class="sv-sub" style="margin:6px 0 10px">La même offre republiée, ou diffusée sur deux plateformes. Fusionner garde la ligne la plus avancée et lui ajoute ce que l'autre avait de renseigné.</div>
+    <div style="display:flex;gap:var(--s2);flex-wrap:wrap">
+      <button id="sv-fusionner">Fusionner</button>
+      <button class="sv-act" id="sv-voirDoublons">Voir le détail</button>
+    </div>
+    <pre id="sv-doublonsDetail" class="sv-mono" hidden style="font-size:12px;color:var(--mut);white-space:pre-wrap;margin-top:var(--s3)"></pre>
+  </div>
+
+  <h2 id="sv-h-chiffres">Est-ce que ça marche</h2>
+  <div class="sv-kpis" id="sv-kpis" aria-labelledby="h-chiffres"></div>
+
+  <h2>Où en sont les candidatures</h2>
+  <div class="sv-panel">
+    <div class="sv-pipeline" id="sv-pipeline" role="group" aria-label="Filtrer par statut"></div>
+  </div>
+
+  <div class="sv-grid2" style="margin-top:var(--s4)">
+    <div class="sv-panel">
+      <h2 style="margin-top:0">Rythme par semaine</h2>
+      <div id="sv-chartSemaines"></div>
+    </div>
+    <div class="sv-panel">
+      <h2 style="margin-top:0">Ce que rapporte chaque plateforme</h2>
+      <div id="sv-chartPlateformes"></div>
+    </div>
+  </div>
+
+  <h2>Ce qui demande une action</h2>
+  <div class="sv-rappels" id="sv-rappels"></div>
+
+  <h2>Toutes les candidatures</h2>
+  <div class="sv-outils">
+    <input type="text" id="sv-q" class="sv-grandir" placeholder="Filtrer : entreprise, poste, note…" aria-label="Filtrer les candidatures">
+    <button class="sv-act sv-mini" id="sv-filtreRelance" aria-pressed="false">À relancer</button>
+    <button class="sv-act sv-mini" id="sv-filtreReponse" aria-pressed="false">Avec réponse</button>
+    <button class="sv-act sv-mini" id="sv-toutVoir" hidden>Tout voir</button>
+    <span class="sv-grandir"></span>
+    <button class="sv-act sv-mini" id="sv-ajouter">+ Ligne</button>
+    <button class="sv-act sv-mini" id="sv-exporter">Exporter CSV</button>
+  </div>
+  <div class="sv-table-wrap">
+    <table id="sv-table">
+      <thead><tr id="sv-thead"></tr></thead>
+      <tbody id="sv-tbody"></tbody>
+    </table>
+  </div>
+  <div class="sv-vide-etat" id="sv-vide" hidden></div>
+
+<div class="sv-voile hidden" id="sv-voile">
+  <section class="sv-fiche" id="sv-fiche" role="dialog" aria-modal="true" aria-labelledby="sv-ficheTitre" tabindex="-1"></section>
+</div>
+<!-- Le toast doit être HORS du voile : placé dedans, il héritait de son `display:none`
+     et n'apparaissait jamais, alors que le JS le croyait affiché. -->
+<div id="sv-toast" class="hidden" role="status"><span id="sv-toastMsg"></span><button class="sv-act sv-mini" id="sv-toastUndo" hidden>Annuler</button></div>
+
+
+  </section>
+</main>
+
+<div class="toast" id="toast" role="alert">
+  <span id="toastMsg"></span>
+  <button class="ghost mini" id="toastUndo">Annuler</button>
+</div>
+
+<!-- ASSISTANT (Claude headless) -->
+<div class="modal-backdrop hidden" id="asstBackdrop"></div>
+<div class="modal hidden" id="asst" role="dialog" aria-modal="true" aria-labelledby="asstTitle" tabindex="-1">
+  <header class="asst-head">
+    <div>
+      <div class="label" id="asstKind"></div>
+      <h2 id="asstTitle"></h2>
+    </div>
+    <button class="ghost mini act" id="asstClose" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Fermer</button>
+  </header>
+  <div class="asst-body">
+    <div class="asst-log" id="asstLog" aria-live="polite" aria-label="Progression de l'assistant"></div>
+    <div class="asst-result" id="asstResult"></div>
+    <div class="asst-files" id="asstFiles"></div>
+  </div>
+</div>
+
+<!-- FIT REASONING -->
+<div class="modal hidden" id="why" role="dialog" aria-modal="true" aria-labelledby="whyTitle" tabindex="-1">
+  <header class="asst-head">
+    <div>
+      <div class="label" id="whyKind">Analyse de la veille</div>
+      <h2 id="whyTitle"></h2>
+    </div>
+    <button class="ghost mini act" id="whyClose" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Fermer</button>
+  </header>
+  <div class="asst-body">
+    <div class="asst-result" id="whyBody"></div>
+  </div>
+</div>
+
+<!-- KEYBOARD SHORTCUTS -->
+<div class="modal hidden" id="kbd" role="dialog" aria-modal="true" aria-labelledby="kbdTitle" tabindex="-1">
+  <header class="asst-head">
+    <div>
+      <div class="label">Aide</div>
+      <h2 id="kbdTitle">Raccourcis clavier</h2>
+    </div>
+    <button class="ghost mini act" id="kbdClose" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Fermer</button>
+  </header>
+  <div class="asst-body">
+    <dl class="kbd-list">
+      <div><dt><kbd>/</kbd></dt><dd>Aller au champ de filtre de l'onglet courant</dd></div>
+      <div><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>Recherche · Veille · À postuler · Suivi</dd></div>
+      <div><dt><kbd>Entrée</kbd></dt><dd>Lancer la recherche (depuis un champ)</dd></div>
+      <div><dt><kbd>Échap</kbd></dt><dd>Fermer une fenêtre</dd></div>
+      <div><dt><kbd>?</kbd></dt><dd>Afficher cette aide</dd></div>
+    </dl>
+  </div>
+</div>
+
+<!-- BATCH FIT -->
+<div class="selbar" id="selbar" role="region" aria-label="Offres sélectionnées">
+  <span class="cnt"><b id="selCount">0</b> offre(s) sélectionnée(s)</span>
+  <button class="mini" id="selFit">Évaluer le fit</button>
+  <button class="ghost mini act" id="selClear">Effacer</button>
+</div>
+<div class="modal wide hidden" id="batch" role="dialog" aria-modal="true" aria-labelledby="batchTitle" tabindex="-1">
+  <header class="asst-head">
+    <div>
+      <div class="label" id="batchKind">Évaluation de fit groupée</div>
+      <h2 id="batchTitle"></h2>
+    </div>
+    <button class="ghost mini act" id="batchClose" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Fermer</button>
+  </header>
+  <div class="asst-body">
+    <div class="batch-head-stats" id="batchStats" aria-live="polite"></div>
+    <div class="batch-filter" id="batchFilter"></div>
+    <div id="batchList"></div>
+  </div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+// Le profil vient de la configuration (config/candidate.json via /api/config/public) :
+// nom, zone, limite de trajet, exemple de requête. Rien de personnel n'est écrit ici.
+window.CFG = { name: "", firstName: "", lastName: "", email: "", phone: "", headline: "", homeLabel: "",
+  zoneLabel: "", regionName: "", maxCommuteMinutes: 0, salaryFloorEur: 0, exampleQuery: "",
+  defaultLocation: "", strongKeywords: [], maxPostingAgeDays: 45, notifyChannels: [] };
+window.CFG_READY = fetch("/api/config/public").then((r) => (r.ok ? r.json() : {})).then((c) => {
+  Object.assign(window.CFG, c || {});
+  const q = document.querySelector("#q");
+  if (q && CFG.exampleQuery) q.placeholder = CFG.exampleQuery;
+  const lieu = document.querySelector("#location");
+  if (lieu && CFG.defaultLocation && lieu.value === "France") lieu.value = CFG.defaultLocation;
+  const rb = document.querySelector("#reportBtn");
+  if (rb && !CFG.notifyChannels.length) rb.title = "Aucun canal de notification configuré (NOTIFY_CHANNELS) : le rapport reste visible ici.";
+}).catch(() => {});
+// "à postuler" = repéré, rien n'est parti. "postulé" = candidature réellement
+// envoyée (l'agent écrit ce statut). La distinction est ce qui rend l'envoi
+// automatique auditable.
+const STATUSES = ["à postuler", "postulé", "relancé", "entretien", "offre", "refusé", "abandonné"];
+const STATUS_CLASS = {
+  "à postuler": "st-a-postuler", "postulé": "st-postule", "relancé": "st-relance", "entretien": "st-entretien",
+  "offre": "st-offre", "refusé": "st-refuse", "abandonné": "st-abandonne",
+};
+const STATUS_VAR = {
+  "à postuler": "--st-todo", "postulé": "--st-postule", "relancé": "--st-relance", "entretien": "--st-entretien",
+  "offre": "--st-offre", "refusé": "--st-refuse", "abandonné": "--st-abandon",
+};
+let tracker = [];
+let saveTimer = null;
+let lastResults = [];          // last search results (for batch fit lookup)
+const selected = new Set();     // selected job ids for batch fit
+let fits = {};                  // persisted fit verdicts keyed by job URL
+
+async function loadFits() {
+  try { fits = (await (await fetch("/api/fits")).json()).fits || {}; } catch { fits = {}; }
+}
+function saveFits(records) {     // records: [{key, verdict, title, company}]
+  records.forEach(r => { fits[r.key] = { verdict: r.verdict, title: r.title, company: r.company }; });
+  return fetch("/api/fits", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ results: records }) }).catch(() => {});
+}
+function fitFilterOn() { const v = localStorage.getItem("hideNonFort"); return v === null ? true : v === "1"; }
+function setFitFilter(on) { localStorage.setItem("hideNonFort", on ? "1" : "0"); }
+// Optional focus filter: hide offers already in the tracker so a re-run surfaces only fresh ones. Default off.
+function hideTrackedOn() { return localStorage.getItem("hideTracked") === "1"; }
+function setHideTracked(on) { localStorage.setItem("hideTracked", on ? "1" : "0"); }
+const CAP = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// Human-readable formatting for dates and locations
+const MONTHS = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+function fmtDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+  if (!m) return iso || "";
+  return `${+m[3]} ${MONTHS[+m[2] - 1]} ${m[1]}`;   // 2030-01-15 → 15 janv. 2030
+}
+// L'âge de l'ANNONCE, pas la date brute. Une date affichée « 15 janvier 2030 » demande
+// un calcul mental à chaque carte ; une annonce vieille de deux mois est le plus
+// souvent pourvue, et ça doit se voir sans compter. Au-delà de 45 jours la pastille
+// vire à l'ambre : c'est un état de l'offre, pas une action, donc pas l'accent.
+function ageJours(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+  if (!m) return null;
+  const t = Date.parse(`${m[1]}-${m[2]}-${m[3]}T12:00:00Z`);
+  return Number.isNaN(t) ? null : Math.floor((Date.now() - t) / 86400000);
+}
+function ageTexte(n) {
+  if (n == null) return "date inconnue";
+  if (n <= 0) return "aujourd'hui";
+  if (n === 1) return "hier";
+  if (n < 31) return `il y a ${n} j`;
+  return `il y a ${Math.round(n / 30)} mois`;
+}
+// Le trajet porte-à-porte depuis le domicile configuré. Deux seuils, parce qu'ils ne
+// disent pas la même chose : au-delà de ~78 % de la limite le trajet pèse (ambre) ; au-delà
+// de la limite (search.maxCommuteMinutes) l'offre ne passerait même pas dans le rapport
+// du matin (teinte de refus). Les afficher pareil revenait à mettre 72 min et 109 min
+// dans le même sac. Sans limite configurée, 90 min sert de repère visuel.
+// Les sources n'écrivent pas les salaires pareil : « 65 000 - 75 000 € / an » chez
+// HelloWork, « 40 - 55 k€ brut annuel » chez l'APEC. Dans une liste, deux formats
+// s'empilent mal et obligent à convertir de tête. On ramène tout au plus court, et le
+// libellé d'origine reste dans l'infobulle : on abrège, on ne réécrit pas.
+window.fmtSalaire = function fmtSalaire(brut) {
+  const t = String(brut || "").replace(/[\u202f\u00a0]/g, " ");
+  const nombres = [...t.matchAll(/(\d[\d ]{1,8})\s*(k)?/gi)]
+    .map(m => ({ v: Number(m[1].replace(/ /g, "")), k: !!m[2] }))
+    .filter(x => x.v > 0);
+  const mensuel = /mois|mensuel/i.test(t);
+  // Un salaire mensuel ne se convertit PAS en k€ annuels : 2 500 € / mois deviendrait
+  // « 3 k€ », un chiffre qui ne veut rien dire. On le laisse dans son unité.
+  if (mensuel) {
+    const bruts = nombres.map(x => x.v).filter(v => v >= 800 && v <= 20000);
+    if (!bruts.length) return "";
+    const [x, y] = [Math.min(...bruts), Math.max(...bruts)];
+    const fr = (n) => n.toLocaleString("fr-FR");
+    return (x === y ? `${fr(x)} €` : `${fr(x)} - ${fr(y)} €`) + " / mois";
+  }
+  const enK = nombres.map(x => x.k ? x.v : (x.v >= 1000 ? Math.round(x.v / 1000) : x.v)).filter(v => v >= 10 && v <= 500);
+  if (!enK.length) return "";
+  const [a, b] = [Math.min(...enK), Math.max(...enK)];
+  return a === b ? `${a} k€` : `${a} - ${b} k€`;
+};
+function limiteTrajet() { return Number(CFG.maxCommuteMinutes) || 90; }
+function trajetChip(min) {
+  if (min == null) return "";
+  const lim = limiteTrajet();
+  const cls = min > lim ? " chip-horslimite" : min > Math.round(lim * 0.78) ? " chip-loin" : "";
+  const titre = min > lim && CFG.maxCommuteMinutes
+    ? `Au-delà de ta limite de ${lim} min : cette offre est écartée du rapport quotidien`
+    : `Trajet porte-à-porte estimé${CFG.homeLabel ? " depuis " + CFG.homeLabel : ""}`;
+  return `<span class="chip${cls}" title="${titre}">${ICON.clock}${min} min</span>`;
+}
+const SOURCE_NOM = { linkedin: "LinkedIn", apec: "APEC", hellowork: "HelloWork",
+  servicepublic: "Service public", francetravail: "France Travail", indeed: "Indeed", wttj: "WTTJ" };
+function sourceChip(src) {
+  const nom = SOURCE_NOM[src];
+  if (!nom) return "";
+  return `<span class="chip chip-source" title="Offre trouvée sur ${esc(nom)}">${esc(nom)}</span>`;
+}
+// Extrait la section « Recommandation » du rapport de fit. Même règle que le rapport
+// les notifications (report.ts) : on coupe sur un mot entier et on retire les puces, les gras et
+// les tirets cadratins que le modèle laisse parfois passer.
+function recoDe(md) {
+  if (!md) return "";
+  const m = /(?:\*\*)?\s*Recommandation\s*(?:\*\*)?\s*\n+([\s\S]*?)(?:\n\s*\n|\n#|$)/i.exec(md);
+  if (!m) return "";
+  let t = m[1].replace(/^[\s\-*•]+/gm, " ").replace(/\*\*/g, "").replace(/[—–]/g, ",")
+    .replace(/\s+/g, " ").replace(/\s+([,.;:!?])(?=\s|$)/g, "$1").trim();
+  if (t.length > 200) t = t.slice(0, 200).replace(/\s+\S*$/, "") + "…";
+  return t;
+}
+function ageChip(iso) {
+  const n = ageJours(iso);
+  const vieille = n != null && n > 45;
+  const titre = n == null
+    ? "Ce site ne publie pas la date de l'annonce"
+    : `Annonce publiée le ${esc(fmtDate(iso))}`;
+  return `<span class="chip${vieille ? " chip-vieille" : ""}${n == null ? " chip-sansdate" : ""}" title="${titre}">${ICON.cal}${esc(ageTexte(n))}</span>`;
+}
+function fmtLoc(s) {
+  if (!s) return "";
+  let parts = String(s).split(",").map(x => x.trim()).filter(Boolean);
+  if (parts.length > 1 && /^(france|france métropolitaine)$/i.test(parts[parts.length - 1])) parts.pop();
+  parts = parts.filter((p, i) => i === 0 || p.toLowerCase() !== parts[i - 1].toLowerCase());
+  return parts.join(", ").replace(/\bSt\.?-/g, "Saint-");   // St.-Ouen, Île-de-France, France → Saint-Ouen, Île-de-France
+}
+
+// Inline SVG icons (stroke = currentColor via .ic)
+const I = (p) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const ICON = {
+  plus: I('<path d="M12 5v14M5 12h14"/>'),
+  check: I('<path d="M20 6L9 17l-5-5"/>'),
+  target: I('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'),
+  doc: I('<path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6"/>'),
+  chat: I('<path d="M21 11.5a8.5 8.5 0 01-11.8 7.8L4 21l1.7-5.2A8.5 8.5 0 1121 11.5z"/>'),
+  trash: I('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
+  ext: I('<path d="M14 4h6v6M20 4l-9 9M9 5H5a1 1 0 00-1 1v13a1 1 0 001 1h13a1 1 0 001-1v-4"/>'),
+  search: I('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'),
+  pin: I('<path d="M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>'),
+  cal: I('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>'),
+  refresh: I('<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/>'),
+  download: I('<path d="M12 3v12M8 11l4 4 4-4M5 21h14"/>'),
+  folder: I('<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v7a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M12 11v5M9.5 13.5l2.5 2.5 2.5-2.5"/>'),
+  mail: I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 7l8 6 8-6"/>'),
+  clock: I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+};
+function safeHref(u) { return /^https?:\/\//i.test(String(u || "")) ? u : "#"; }
+function today() { return new Date().toISOString().slice(0, 10); }
+function setStatus(sel, msg, kind) {
+  // La cible peut ne plus exister (l'ancien panneau de suivi a été retiré) : un
+  // message d'état qui n'a nulle part où s'afficher ne doit pas casser la page.
+  const el = $(sel); if (!el) return;
+  el.textContent = msg;
+  el.classList.toggle("err", kind === "err"); el.classList.toggle("ok", kind === "ok");
+}
+
+// ---------- tabs (keyboard-accessible) ----------
+const tabBtns = [...document.querySelectorAll('[role="tab"]')];
+function selectTab(btn, focus) {
+  const prev = tabBtns.find(b => b.getAttribute("aria-selected") === "true");
+  // Leaving Veille marks the current selection as seen (so "nouveau" resets next visit).
+  if (prev && prev.id === "tab-btn-veille" && btn.id !== "tab-btn-veille") markVeilleSeen();
+  tabBtns.forEach(b => {
+    const on = b === btn;
+    b.setAttribute("aria-selected", on ? "true" : "false");
+    b.tabIndex = on ? 0 : -1;
+    $("#" + b.getAttribute("aria-controls")).classList.toggle("hidden", !on);
+  });
+  if (focus) btn.focus();
+  // la barre de sélection n'appartient qu'à l'onglet Recherche
+  $("#selbar").classList.toggle("show", btn.id === "tab-btn-search" && selected.size > 0);
+  if (btn.id === "tab-btn-veille") startVeillePolling();
+  // Les deux listes bougent sans qu'on y touche (un ✅ depuis une notification, un scan qui
+  // trouve). Un panneau figé depuis le chargement de la page raconterait le passé.
+  if (btn.id === "tab-btn-postuler") window.APostuler?.charger();
+  if (btn.id === "tab-btn-suivi") window.Suivi?.charger();
+  try { localStorage.setItem("activeTab", btn.id); } catch {}
+}
+tabBtns.forEach((btn, i) => {
+  btn.addEventListener("click", () => selectTab(btn));
+  btn.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      const next = tabBtns[(i + (e.key === "ArrowRight" ? 1 : tabBtns.length - 1)) % tabBtns.length];
+      selectTab(next, true);
+    }
+  });
+});
+
+// ---------- search ----------
+let lastSearch = null;    // { q, location, remote, jobage, limit } for pagination
+let searchLoaded = 0;     // how many results are already loaded (drives the next page)
+let loadingMore = false;
+let searchExhausted = false;   // the CLI returned no new offers → no more pages
+
+// A calm placeholder grid so the search never flashes an empty void.
+function renderSearchSkeleton(n) {
+  const card = `<div class="skel-card">
+      <div class="skel skel-line" style="width:82%"></div>
+      <div class="skel skel-line" style="width:44%;height:9px"></div>
+      <div class="skel-meta"><span class="skel skel-chip"></span><span class="skel skel-chip" style="width:58px"></span></div>
+      <div class="skel-foot"><div class="skel skel-btn"></div></div>
+    </div>`;
+  $("#resultsWrap").innerHTML = `<div class="results" aria-hidden="true">${card.repeat(n)}</div>`;
+}
+
+// Recent search terms — quick suggestions on the keyword field.
+function loadRecent() { try { return JSON.parse(localStorage.getItem("recentSearches") || "[]"); } catch { return []; } }
+function renderRecent() { const dl = $("#qhist"); if (dl) dl.innerHTML = loadRecent().map(s => `<option value="${esc(s)}"></option>`).join(""); }
+function pushRecent(q) {
+  q = (q || "").trim(); if (!q) return;
+  let list = loadRecent().filter(x => x.toLowerCase() !== q.toLowerCase());
+  list.unshift(q); list = list.slice(0, 8);
+  try { localStorage.setItem("recentSearches", JSON.stringify(list)); } catch {}
+  renderRecent();
+}
+
+$("#searchForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = $("#q").value.trim(), loc = $("#location").value.trim();
+  if (!q && !loc) { setStatus("#searchStatus", "Renseigne au moins un mot-clé ou un lieu.", "err"); return; }
+  lastSearch = { q, location: loc, remote: $("#remote").value, jobage: $("#jobage").value, limit: $("#limit").value };
+  searchExhausted = false;
+  const params = new URLSearchParams(lastSearch);
+  $("#searchBtn").disabled = true;
+  setStatus("#searchStatus", "Recherche en cours…");
+  renderSearchSkeleton(Math.min(6, Math.max(3, Number($("#limit").value) || 6)));
+  try {
+    const r = await fetch("/api/search?" + params);
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "erreur serveur");
+    const rows = data.results || [];
+    searchLoaded = rows.length;
+    if (q) pushRecent(q);
+    renderResults(rows);
+    // Le détail par source : sans lui, l'utilisateur ne peut pas savoir qu'une plateforme est
+    // muette ce jour-là, ni pourquoi une recherche rapporte soudain moins.
+    const parSource = data.sources
+      ? " · " + Object.entries(data.sources).map(([n, c]) => `${SOURCE_NOM[n] || n} ${c}`).join(", ")
+      : "";
+    setStatus("#searchStatus", rows.length ? `${rows.length} offre(s) trouvée(s)${parSource}.` : "");
+  } catch (err) {
+    setStatus("#searchStatus", "Échec de la recherche : " + err.message + ". Réessaie.", "err");
+    $("#resultsWrap").innerHTML = "";
+  } finally {
+    $("#searchBtn").disabled = false;
+  }
+});
+
+// Fetch the next page from the LinkedIn CLI (10/page) and append the unseen offers.
+async function loadMore() {
+  if (!lastSearch || loadingMore) return;
+  loadingMore = true;
+  const btn = $("#loadMoreBtn");
+  if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spin"></span>Chargement…`; }
+  const nextPage = Math.floor(searchLoaded / 10) + 1;
+  const params = new URLSearchParams({ ...lastSearch, page: String(nextPage) });
+  try {
+    const r = await fetch("/api/search?" + params);
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "erreur serveur");
+    const known = new Set(lastResults.map(j => j.id));
+    const fresh = (data.results || []).filter(j => j.id && !known.has(j.id));
+    if (fresh.length) {
+      lastResults = lastResults.concat(fresh);
+      searchLoaded = lastResults.length;
+      marquerEngagees(fresh).then(applyRefine);
+      applyRefine();
+      setStatus("#searchStatus", `${lastResults.length} offre(s) chargée(s).`);
+    } else {
+      searchExhausted = true;
+      applyRefine();
+    }
+  } catch (err) {
+    setStatus("#searchStatus", "Impossible de charger plus : " + err.message, "err");
+    if (btn) { btn.disabled = false; btn.innerHTML = "Charger plus d'offres"; }
+  } finally {
+    loadingMore = false;
+  }
+}
+
+let refineText = "", refineLoc = "", refineSort = "priorite";
+
+// Idle orientation before any search — fills the void and points to the Veille.
+function renderSearchIdle() {
+  const wrap = $("#resultsWrap"); if (!wrap || lastResults.length) return;
+  const n = veilleOffers.filter(o => o.verdict === "fort").length;
+  wrap.innerHTML = `<div class="panel"><div class="empty">
+    <svg class="big" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+    <h3>Cherche sur les quatre sources à la fois</h3>
+    Un mot-clé, un lieu, puis « Rechercher » : LinkedIn, APEC, HelloWork et le portail de l'emploi public répondent ensemble, sans doublon. Chaque offre peut être évaluée (Fit), préparée (Dossier) ou mise au suivi.
+    ${n ? `<div style="margin-top:var(--s4)"><button class="ghost mini act" id="idleToVeille">Ou vois les ${n} offre(s) « fit fort » déjà trouvées par la veille →</button></div>` : ""}
+    </div></div>`;
+  const b = $("#idleToVeille");
+  if (b) b.onclick = () => selectTab($("#tab-btn-veille"));
+}
+
+function renderResults(rows) {
+  refineText = ""; refineLoc = ""; refineSort = "priorite";   // filtres neufs à chaque recherche
+  if (!rows.length) {
+    lastResults = [];
+    $("#resultsWrap").innerHTML = `<div class="panel"><div class="empty">
+      <svg class="big" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <h3>Aucune offre</h3>Élargis le lieu, retire un filtre, ou change de mot-clé.</div></div>`;
+    return;
+  }
+  lastResults = rows;
+  // Demande au serveur lesquelles sont DÉJÀ engagées (par identité, donc republications
+  // comprises), puis redessine : la pastille « Au suivi » apparaît une fraction de
+  // seconde après la grille plutôt que de mentir tout de suite.
+  marquerEngagees(lastResults).then(applyRefine);
+  // options de lieu (uniques, triées par fréquence)
+  const locCounts = {};
+  rows.forEach(j => { const L = fmtLoc(j.location) || "·"; locCounts[L] = (locCounts[L] || 0) + 1; });
+  const locOpts = Object.keys(locCounts).sort((a, b) => locCounts[b] - locCounts[a])
+    .map(L => `<option value="${esc(L)}">${esc(L)} (${locCounts[L]})</option>`).join("");
+  $("#resultsWrap").innerHTML = `
+    <div class="sec-head" style="justify-content:space-between; align-items:baseline;">
+      <div class="row-flex" style="gap:var(--s3)"><h2>Résultats</h2><span class="hint" id="resCount"></span></div>
+    </div>
+    <div class="refine">
+      <input id="refineText" class="refine-txt" placeholder="Affiner (titre, entreprise…)" aria-label="Affiner les résultats" />
+      <select id="refineLoc" aria-label="Filtrer par lieu"><option value="">Tous les lieux</option>${locOpts}</select>
+      <select id="refineSort" aria-label="Trier les résultats"><option value="priorite">Tri : priorité</option><option value="">Tri : pertinence</option><option value="date">Tri : plus récentes</option><option value="trajet">Tri : trajet le plus court</option></select>
+      <label class="switch"><input type="checkbox" id="fitFilter"> Masquer « pas Fort »</label>
+      <label class="switch"><input type="checkbox" id="trackedFilter"> Masquer déjà suivies</label>
+      <span id="hiddenSlot"></span>
+      <span id="hiddenTrackedSlot"></span>
+    </div>
+    <div class="results" id="resultsGrid"></div>
+    <div class="load-more" id="loadMoreSlot"></div>`;
+  $("#fitFilter").checked = fitFilterOn();
+  $("#fitFilter").onchange = () => { setFitFilter($("#fitFilter").checked); applyRefine(); };
+  $("#trackedFilter").checked = hideTrackedOn();
+  $("#trackedFilter").onchange = () => { setHideTracked($("#trackedFilter").checked); applyRefine(); };
+  $("#refineText").oninput = () => { refineText = $("#refineText").value.trim().toLowerCase(); applyRefine(); };
+  $("#refineLoc").onchange = () => { refineLoc = $("#refineLoc").value; applyRefine(); };
+  $("#refineSort").onchange = () => { refineSort = $("#refineSort").value; applyRefine(); };
+  applyRefine();
+}
+
+// Shared job-card markup — used by search results and the Veille radar.
+// « Déjà au suivi » se décide par IDENTITÉ (employeur + poste), pas par URL : la même
+// offre republiée sous un autre id, ou diffusée sur un second board, portait une URL
+// différente et repassait donc pour neuve. Le calcul vit côté serveur (une seule
+// définition de « même offre », partagée avec le radar et les rapports) ; la page
+// demande la réponse pour la liste qu'elle affiche et la garde sur l'offre.
+async function marquerEngagees(list) {
+  if (!list || !list.length) return;
+  try {
+    const r = await fetch("/api/suivi/engage", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ offres: list.map(j => ({ company: j.company, title: j.title, url: j.url })) }),
+    });
+    if (!r.ok) return;
+    const d = await r.json();
+    list.forEach((j, i) => { j.__engage = !!d.engage[i]; j.__clef = d.clefs[i]; });
+  } catch { /* le repli par URL reste en place, il ne ment pas, il en voit moins */ }
+}
+
+function cardHtml(j, trackedUrls, selectable, hideFortChip) {
+  const tracked = j.__engage !== undefined ? j.__engage : trackedUrls.has(j.url);
+  const on = selectable && selected.has(j.id);
+  const fv = fits[j.url] && fits[j.url].verdict;
+  const selAttrs = selectable
+    ? ` role="button" tabindex="0" aria-pressed="${on}" aria-label="Sélectionner l'offre ${esc(j.title)} pour le fit groupé"`
+    : "";
+  const extIcon = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 13v5a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h5"/></svg>`;
+  // The scanner stores its fit reasoning on radar offers — open it as an overlay (keeps the grid tidy).
+  // La recommandation du rapport de fit, directement sur la carte. Elle existait déjà,
+  // mais derrière un clic : il fallait ouvrir une modale par offre pour savoir ce que
+  // l'évaluation conseillait. C'est la phrase la plus utile du rapport, elle a sa place
+  // là où il décide. Le rapport complet reste à un clic pour qui veut le détail.
+  const reco = j.recommandation || recoDe(j.report);
+  // Pourquoi cette offre est là dans la liste. Même ligne que la file « À postuler »,
+  // même source : le score vient du serveur, il ne se recalcule pas ici.
+  const pr = j.priorite || {};
+  const bouts = [...(pr.raisons || []), pr.frein ? `mais ${pr.frein}` : ""].filter(Boolean);
+  const pourquoi = bouts.length && !reco
+    ? `<p class="jc-raisons">${bouts.map((r, i) => `<span class="${i === bouts.length - 1 && pr.frein ? "jc-frein" : ""}">${esc(r)}</span>`).join(" · ")}</p>` : "";
+  const why = (j.aRapport || j.report)
+    ? `${reco ? `<p class="jc-reco">${esc(reco)}</p>` : ""}
+       <button class="jc-why-btn" data-id="${esc(j.id)}">${ICON.target}Pourquoi « ${esc(CAP(fv || "fort"))} » ?</button>`
+    : "";
+  // In the all-Fort veille view the "Fit Fort" chip repeats on every card — suppress it there.
+  const showFit = fv && !(hideFortChip && fv === "fort");
+  return `<article class="jobcard${on ? " sel" : ""}" data-id="${esc(j.id)}"${selAttrs}>
+      <div class="jc-title"><a href="${esc(safeHref(j.url))}" target="_blank" rel="noopener">${esc(j.title)}</a></div>
+      <div class="jc-co">${esc(j.company) || "·"}</div>
+      <div class="jc-meta">
+        ${tracked ? `<span class="chip chip-tracked" title="Cette offre est déjà dans ton suivi">${ICON.check}Au suivi</span>` : ""}
+        ${j.isNew ? `<span class="chip chip-new" title="Trouvée par la veille depuis ta dernière visite">nouveau</span>` : ""}
+        ${showFit ? `<span class="chip fit-${fv}" title="Adéquation jugée « ${esc(CAP(fv))} » par l'IA de veille">${ICON.target}Fit ${CAP(fv)}</span>` : ""}
+        ${j.location ? `<span class="chip">${ICON.pin}${esc(fmtLoc(j.location))}</span>` : ""}
+        ${trajetChip(j.minutes)}
+        ${j.salary && fmtSalaire(j.salary) ? `<span class="chip chip-paie" title="Rémunération annoncée sur l'annonce : ${esc(j.salary)}">${esc(fmtSalaire(j.salary))}</span>` : ""}
+        ${j.email ? `<span class="chip chip-mail" title="Candidature par courriel : ${esc(j.email)}">${ICON.mail}par mail</span>` : ""}
+        ${j.peuCandidatures ? `<span class="chip chip-rare" title="L'APEC signale que cette offre a reçu peu de candidatures">peu candidatée</span>` : ""}
+        ${ageChip(j.date)}
+        ${sourceChip(j.source)}
+      </div>${pourquoi}${why}
+      <div class="jc-actions">
+        <button class="ghost mini postuler-btn" data-id="${esc(j.id)}" title="${tracked ? "Déjà au suivi : rouvrir l'annonce pour postuler" : "Mettre au suivi (« à postuler ») et ouvrir l'annonce"}">${tracked ? ICON.check : extIcon}Postuler</button>
+        <div class="jc-asst">
+          <button class="ghost mini act asst-btn" data-id="${esc(j.id)}" data-kind="fit" title="Analyser l'adéquation : rapport de fit (IA)">${ICON.target}Fit</button>
+          <button class="ghost mini act asst-btn" data-id="${esc(j.id)}" data-kind="apply" title="Générer un dossier : CV + lettre adaptés en PDF">${ICON.doc}Dossier</button>
+          <button class="ghost mini act asst-btn" data-id="${esc(j.id)}" data-kind="interview" title="Préparer l'entretien : questions et réponses">${ICON.chat}Entretien</button>
+          ${!selectable ? `<button class="ghost mini act dismiss-btn" data-id="${esc(j.id)}" title="Ne plus afficher cette offre (ici et dans les rapports envoyés)" aria-label="Ignorer cette offre">${ICON.trash}Ignorer</button>` : ""}
+        </div>
+      </div>
+    </article>`;
+}
+
+// Wire card handlers. getList() returns the current array the cards were built from.
+function wireCards(root, getList, selectable) {
+  root.querySelectorAll(".postuler-btn").forEach(b => b.onclick = () => {
+    postuler(getList().find(x => x.id === b.dataset.id));
+  });
+  root.querySelectorAll(".asst-btn").forEach(b => b.onclick = () => {
+    const j = getList().find(x => x.id === b.dataset.id);
+    openAssistant(b.dataset.kind, { title: j.title, company: j.company, location: j.location, url: j.url });
+  });
+  root.querySelectorAll(".jc-why-btn").forEach(b => b.onclick = () => {
+    openWhy(getList().find(x => x.id === b.dataset.id));
+  });
+  root.querySelectorAll(".dismiss-btn").forEach(b => b.onclick = async (e) => {
+    e.stopPropagation();
+    const id = b.dataset.id; b.disabled = true;
+    try {
+      await fetch("/api/report/dismiss", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: [id] }) });
+      veilleOffers = veilleOffers.filter(o => o.id !== id);
+      renderVeilleGrid();
+      showToast("Offre ignorée (masquée ici et dans les rapports envoyés).", async () => {
+        await fetch("/api/report/undismiss", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: [id] }) });
+        pollScanner();   // re-fetch: server no longer filters it out
+      });
+    } catch { showToast("Impossible d'ignorer l'offre (réseau)."); b.disabled = false; }
+  });
+  if (selectable) root.querySelectorAll(".jobcard").forEach(card => {
+    const id = card.dataset.id;
+    const toggle = () => {
+      const sel = !selected.has(id);
+      if (sel) selected.add(id); else selected.delete(id);
+      card.classList.toggle("sel", sel);
+      card.setAttribute("aria-pressed", sel ? "true" : "false");
+      updateSelbar();
+    };
+    card.addEventListener("click", (e) => { if (e.target.closest("a, button, select, input")) return; toggle(); });
+    card.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && e.target === card) { e.preventDefault(); toggle(); } });
+  });
+}
+
+// Recompute filtered/sorted list and repaint ONLY the grid (keeps refine inputs focused).
+function applyRefine() {
+  const rows = lastResults;
+  if (!rows.length || !$("#resultsGrid")) return;
+  const trackedUrls = new Set(tracker.map(t => t.source));
+  const hide = fitFilterOn();
+  let hiddenFit = 0;
+  let list = rows.filter(j => {
+    const fv = fits[j.url] && fits[j.url].verdict;
+    if (hide && (fv === "moyen" || fv === "faible")) { hiddenFit++; return false; }
+    return true;
+  });
+  let hiddenTracked = 0;
+  if (hideTrackedOn()) list = list.filter(j => { if (trackedUrls.has(j.url)) { hiddenTracked++; return false; } return true; });
+  if (refineLoc) list = list.filter(j => (fmtLoc(j.location) || "·") === refineLoc);
+  if (refineText) list = list.filter(j => ((j.title || "") + " " + (j.company || "")).toLowerCase().includes(refineText));
+  // Même arbitrage que la file « À postuler » : la fraîcheur pèse le plus, le trajet
+  // ensuite. « Pertinence » reste disponible, c'est l'ordre rendu par les boards.
+  if (refineSort === "date") list = [...list].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  else if (refineSort === "trajet") list = [...list].sort((a, b) => (a.minutes ?? 1e6) - (b.minutes ?? 1e6));
+  else if (refineSort === "priorite") list = [...list].sort((a, b) => ((b.priorite || {}).score || 0) - ((a.priorite || {}).score || 0));
+
+  $("#resCount").textContent = `${list.length}/${rows.length} affichée(s)`;
+  $("#hiddenSlot").innerHTML = hiddenFit ? `<button class="ghost mini act" id="showHidden">Afficher ${hiddenFit} offre(s) « pas Fort » masquée(s)</button>` : "";
+  const sh = $("#showHidden");
+  if (sh) sh.onclick = () => { setFitFilter(false); $("#fitFilter").checked = false; applyRefine(); };
+  $("#hiddenTrackedSlot").innerHTML = hiddenTracked ? `<button class="ghost mini act" id="showTracked">Afficher ${hiddenTracked} déjà suivie(s)</button>` : "";
+  const st = $("#showTracked");
+  if (st) st.onclick = () => { setHideTracked(false); $("#trackedFilter").checked = false; applyRefine(); };
+
+  if (!list.length) {
+    $("#resultsGrid").innerHTML = `<div class="panel" style="grid-column:1/-1"><div class="empty"><h3>Aucune offre ne correspond</h3>Assouplis l'affinage (lieu, texte) ou réactive le filtre de fit.</div></div>`;
+    return;
+  }
+  $("#resultsGrid").innerHTML = list.map(j => cardHtml(j, trackedUrls, true)).join("");
+  wireCards($("#resultsGrid"), () => lastResults, true);
+  renderLoadMore();
+  updateSelbar();
+}
+
+// "Charger plus" lives below the grid. Appended offers flow through applyRefine, so any
+// active affinage still applies to them — safe to offer regardless of the current filter.
+function renderLoadMore() {
+  const slot = $("#loadMoreSlot"); if (!slot) return;
+  if (!lastSearch) { slot.innerHTML = ""; return; }
+  if (searchExhausted) { slot.innerHTML = `<span class="load-end">Fin des résultats pour cette recherche.</span>`; return; }
+  slot.innerHTML = `<button class="ghost mini act" id="loadMoreBtn">Charger plus d'offres</button>`;
+  $("#loadMoreBtn").onclick = loadMore;
+}
+
+// La plateforme se déduit de l'URL : « LinkedIn » était écrit en dur, ce qui faussait
+// le classement des sources sur la page de suivi (tout venait de LinkedIn, même les
+// offres HelloWork ou APEC). Le serveur complète le reste (empreinte, date d'envoi).
+function plateformeDe(url) {
+  const u = String(url || "").toLowerCase();
+  if (u.includes("linkedin.")) return "LinkedIn";
+  if (u.includes("hellowork.")) return "HelloWork";
+  if (u.includes("apec.fr")) return "APEC";
+  if (u.includes("choisirleservicepublic")) return "Service public";
+  if (u.includes("francetravail") || u.includes("pole-emploi")) return "France Travail";
+  if (u.includes("indeed.")) return "Indeed";
+  if (u.includes("welcometothejungle")) return "Welcome to the Jungle";
+  return u ? "Site entreprise" : "Autre";
+}
+function trackerRow(j) {
+  return {
+    date: today(), company: j.company || "", sector: "", role: j.title || "", role_type: j.contract || "",
+    channel: plateformeDe(j.url), status: "à postuler", contact_person: "", fit_rating: "",
+    notes: "", cv_file: "", cover_letter_file: "", source: j.url,
+    location: j.location || "", salary: j.salary || "",
+  };
+}
+// Accepte une offre (recommandé : la réponse tient compte de l'identité, donc des
+// republications) ou une simple URL (repli historique).
+function isTracked(j) {
+  if (j && typeof j === "object") {
+    if (j.__engage !== undefined) return j.__engage;
+    return tracker.some(t => t.source && t.source === j.url);
+  }
+  return tracker.some(t => t.source && t.source === j);
+}
+function trackJob(j) {
+  tracker.push(trackerRow(j));
+  updateTrackerCount();
+  saveTracker(true);
+}
+
+// Postuler : met l'offre au suivi comme « à postuler » et ouvre l'annonce pour candidater.
+function postuler(j) {
+  if (!isTracked(j)) { trackJob(j); j.__engage = true; }
+  if (j.url) window.open(safeHref(j.url), "_blank", "noopener");
+  applyRefine();          // reflète l'état « Au suivi » sur la carte immédiatement (grille recherche)
+  renderVeilleGrid();     // idem côté veille (chaque fonction se garde si sa grille est absente)
+}
+
+// Postuler à toutes les fortes affichées : les ajoute au suivi en un clic (sans ouvrir 14 onglets).
+function postulerToutes() {
+  const forts = veilleOffers.filter(o => o.verdict === "fort");
+  const fresh = forts.filter(o => !isTracked(o));
+  if (!fresh.length) { showToast("Toutes les offres fortes sont déjà au suivi."); return; }
+  const before = tracker.slice();
+  fresh.forEach(o => { tracker.push(trackerRow(o)); o.__engage = true; });
+  updateTrackerCount();
+  saveTracker(true);
+  renderVeilleGrid();
+  showToast(`${fresh.length} offre(s) ajoutée(s) au suivi comme « à postuler ».`, () => {
+    tracker = before; updateTrackerCount(); saveTracker(true); renderVeilleGrid();
+  });
+}
+
+// ---------- tracker ----------
+async function loadTracker() {
+  try {
+    const r = await fetch("/api/tracker");
+    const data = await r.json();
+    tracker = data.rows || [];
+  } catch { tracker = []; }
+  updateTrackerCount();
+}
+window.loadTracker = loadTracker;
+function statusCounts() {
+  const c = {}; STATUSES.forEach(s => c[s] = 0);
+  tracker.forEach(r => { if (c[r.status] != null) c[r.status]++; });
+  return c;
+}
+
+function updateTrackerCount() {
+  const el = $("#suiviCount"); if (el) el.textContent = tracker.length;
+  updateSummary();
+}
+
+// Header pulse — the state of the search at a glance (the hero)
+function updateSummary() {
+  const c = statusCounts();
+  const active = Math.max(0, tracker.length - c["refusé"] - c["abandonné"]);
+  const parts = [`<span class="p lead"><b class="big num">${active}</b><span class="lbl">en cours</span></span>`];
+  if (c["entretien"]) parts.push(`<span class="p"><span class="dot st-entretien"></span><b>${c["entretien"]}</b> entretien${c["entretien"] > 1 ? "s" : ""}</span>`);
+  if (c["offre"]) parts.push(`<span class="p"><span class="dot st-offre"></span><b>${c["offre"]}</b> offre${c["offre"] > 1 ? "s" : ""}</span>`);
+  const el = $("#pulse"); if (el) el.innerHTML = tracker.length ? parts.join("") : "";
+}
+
+// ---------- veille (radar 24/7) ----------
+let veilleOffers = [];
+let veilleLoadedOnce = false;
+const VEILLE_SEEN_KEY = "veilleLastSeen";
+let veilleSeenBaseline = Number(localStorage.getItem(VEILLE_SEEN_KEY) || 0);
+function markVeilleSeen() { veilleSeenBaseline = Date.now(); try { localStorage.setItem(VEILLE_SEEN_KEY, String(veilleSeenBaseline)); } catch {} }
+
+function relTime(ts) {
+  if (!ts) return "·";
+  const s = Math.round((Date.now() - ts) / 1000);
+  if (s < 0) return "à l'instant";
+  if (s < 60) return "il y a " + s + " s";
+  const m = Math.round(s / 60);
+  if (m < 60) return "il y a " + m + " min";
+  const h = Math.round(m / 60);
+  if (h < 24) return "il y a " + h + " h";
+  return "il y a " + Math.round(h / 24) + " j";
+}
+function untilTime(ts) {
+  if (!ts) return "·";
+  const s = Math.round((ts - Date.now()) / 1000);
+  if (s < 45) return "imminente";
+  const m = Math.round(s / 60);
+  return m < 60 ? "dans " + m + " min" : "dans " + Math.round(m / 60) + " h";
+}
+
+// Masthead gauge — always live, on every tab. The signature instrument readout.
+function renderTelemetry(st) {
+  const dot = $("#telDot"); if (dot) dot.classList.toggle("on", !!st.running);
+  const cnt = $("#telCount"); if (cnt) cnt.textContent = st.selectedCount || 0;
+  const full = $("#telFull");
+  if (full) full.textContent = st.running
+    ? (st.currentQuery ? `· balayage « ${st.currentQuery} »` : "· balayage…")
+    : (st.nextRun ? `· prochain balayage ${untilTime(st.nextRun)}` : "");
+  const short = $("#telShort");
+  if (short) short.textContent = st.running ? "· balayage…" : (st.nextRun ? `· ↻ ${untilTime(st.nextRun)}` : "");
+}
+
+async function pollScanner() {
+  let d; try { d = await (await fetch("/api/scanner/status")).json(); } catch { return; }
+  const st = d.state || {};
+  veilleOffers = d.offers || [];
+  // Redemander l'état au serveur à CHAQUE sondage. Le précédent code conservait la
+  // première réponse indéfiniment : un ✅ depuis une notification ou une suppression n'apparaissait
+  // jamais tant que la page restait ouverte.
+  await marquerEngagees(veilleOffers);
+  // Merge scanner verdicts into the client fit map so chips render everywhere.
+  veilleOffers.forEach(o => { if (o.url) fits[o.url] = { verdict: o.verdict, title: o.title, company: o.company }; });
+  $("#veilleCount").textContent = st.selectedCount || 0;
+  renderTelemetry(st);
+  if ($("#radarPhase")) renderVeillePanel(st);   // rich panel only when the Veille tab is mounted
+  renderSearchIdle();                            // keep the idle count fresh if no search yet
+  veilleLoadedOnce = true;
+}
+
+// Rich in-tab readout (only rendered when the Veille panel is on screen).
+function renderVeillePanel(st) {
+  const running = st.running;
+  $("#radarDot").classList.toggle("on", !!running);
+  // Countdown lives in the masthead gauge only — here we state the funnel, not the clock.
+  $("#radarPhase").innerHTML = running
+    ? `Scan en cours${st.currentQuery ? " : " + esc(st.currentQuery) : ""}`
+    : "En veille";
+  const rb = $("#rescanBtn");
+  if (rb) { rb.disabled = !!running; rb.textContent = running ? "↻ Scan en cours…" : "↻ Scanner maintenant"; }
+  const t = st.totals || {};
+  $("#radarStats").textContent = [
+    `${st.selectedCount || 0} forte(s) retenue(s)`,
+    `${t.evaluated || 0} évaluée(s)`,
+    `${t.harvested || 0} vue(s)`,
+    st.lastRunEnd ? `dernier scan ${relTime(st.lastRunEnd)}` : (running ? "premier scan…" : "en attente"),
+  ].join(" · ");
+  // Le tri de la machine, écrit. La plupart des offres vues ne sont jamais évaluées :
+  // sans trace, impossible de savoir si un filtre est trop sévère. Chaque motif est
+  // nommé et chiffré, pour qu'une règle discutable soit discutable.
+  const lc = st.lastCycle;
+  const sub = $("#radarSub");
+  if (!lc) {
+    sub.textContent = `Le premier cycle démarre automatiquement. Il récolte ${CFG.zoneLabel || "la zone configurée"} sur le dernier mois, à partir des requêtes de config/candidate.json.`;
+  } else {
+    const ecarts = [
+      [lc.horsStack, "hors stack", CFG.strongKeywords.length ? `Aucun mot-clé du cœur de stack (${CFG.strongKeywords.slice(0, 4).join(", ")}) dans l'intitulé ou la fiche` : "Aucun mot-clé configuré (search.strongKeywords) dans l'intitulé ou la fiche"],
+      [lc.perimees, "périmée(s)", `Annonce publiée il y a plus de ${CFG.maxPostingAgeDays || 45} jours`],
+      [lc.doublons, "republication(s)", "Même poste, même employeur, déjà décidé"],
+      [lc.contrats, "contrat", "Freelance, alternance, stage ou bénévolat"],
+      [lc.langues, "anglophone(s)", "Annonce en anglais ou équipe anglophone"],
+    ].filter(([n]) => n > 0);
+    sub.innerHTML =
+      `<span class="funnel-line"><b>${lc.harvested}</b> vue(s) · <b>${lc.fresh}</b> inédite(s) · `
+      + `<b>${lc.shortlisted}</b> évaluée(s) · <b class="win">${lc.fort}</b> forte(s)</span>`
+      + (ecarts.length
+        ? `<span class="funnel-ecarts">écartées : ${ecarts.map(([n, l, t]) =>
+            `<span title="${esc(t)}">${n} ${esc(l)}</span>`).join(" · ")}</span>`
+        : "");
+  }
+  const log = $("#radarLog");
+  if (log) { const txt = (st.log || []).join("\n").replace(/ [—–] /g, " : "); if (log.textContent !== txt) log.textContent = txt; }
+  // « Rien trouvé » et « rien pu juger » se ressemblent dans les chiffres et n'ont rien
+  // à voir dans la réalité. Quand l'évaluation est en panne, le radar continue de
+  // récolter mais ne conclut plus : il faut le dire, avec le geste qui répare.
+  const ev = st.evaluation || {};
+  const al = $("#radarAlerte");
+  if (al) {
+    al.hidden = !ev.enPanne;
+    if (ev.enPanne) {
+      al.innerHTML = `<b>L'évaluation des offres est à l'arrêt.</b> ${ev.ko} tentative(s) de suite n'ont rien pu conclure,
+        ce qui arrive quand la session <code>claude</code> est déconnectée (souvent après un redémarrage du serveur).
+        Les offres ne sont pas perdues : elles restent non décidées et seront reprises au prochain cycle.
+        Pour réparer : <code>claude</code> puis <code>/login</code> sur le serveur, et « Scanner maintenant ».`;
+    }
+  }
+
+  // La santé des sources. Un adaptateur de scraping ne tombe pas en panne bruyamment :
+  // il rend zéro. Sans ce relevé, une source morte se confond avec un jour sans offre,
+  // et le radar perd un quart de sa récolte sans que rien ne le dise.
+  const srcs = st.sources || [];
+  const se = $("#radarSources");
+  if (se) {
+    se.innerHTML = srcs.length
+      ? `<span class="lbl">sources</span>` + srcs.map(s => {
+          const n = s.dernier;
+          const cls = s.muette ? "muette" : s.abimee ? "abimee" : n === 0 ? "creuse" : "ok";
+          const t = s.muette ? `${SOURCE_NOM[s.nom] || s.nom} ne renvoie plus rien depuis 3 cycles : son adaptateur est probablement cassé`
+            : s.abimee ? `${SOURCE_NOM[s.nom] || s.nom} rend des offres SANS nom d'employeur : son parseur a perdu un champ, et l'anti-doublon ne peut plus reconnaître une republication`
+            : n === 0 ? "Aucun résultat au dernier cycle (peut être normal selon les mots-clés)"
+            : `${n} offre(s) récoltée(s) au dernier cycle`;
+          return `<span class="src ${cls}" title="${esc(t)}">${esc(SOURCE_NOM[s.nom] || s.nom)}<b>${n == null ? "·" : n}</b></span>`;
+        }).join("")
+      : "";
+  }
+
+  // Les refus, nommés. Une règle trop sévère ne se voit pas dans un compteur : elle se
+  // voit quand une offre qu'on aurait voulu garder apparaît dans cette liste.
+  const rj = st.rejets || [];
+  const rl = $("#radarRejetsListe");
+  if (rl) {
+    rl.innerHTML = rj.length
+      ? rj.map(r => `<div class="rejet"><span class="motif">${esc(r.motif)}</span>
+          <span class="quoi">${esc(r.entreprise || "?")} · ${esc(r.titre || "")}</span></div>`).join("")
+      : `<p class="sub" style="margin:0">Rien d'écarté depuis le démarrage du serveur.</p>`;
+  }
+  const rh = $("#radarRejetsHint");
+  if (rh) rh.textContent = rj.length ? `${rj.length} récente(s)` : "";
+  const lh = $("#radarLogHint");
+  if (lh) lh.textContent = st.log && st.log.length ? `${st.log.length} entrée(s)` : "";
+  renderVeilleGrid();
+}
+
+function renderVeilleGrid() {
+  const grid = $("#radarGrid"); if (!grid) return;
+  const showMoyen = $("#radarMoyen") && $("#radarMoyen").checked;
+  // Un radar sert à montrer ce qu'on n'a PAS encore traité : les offres déjà dans la
+  // file de candidatures noient le signal. On les masque par défaut, avec un moyen de
+  // les revoir, parce qu'un masquage sans échappatoire est une décision cachée.
+  const masquerSuivies = !$("#radarSuivies") || $("#radarSuivies").checked;
+  let list = veilleOffers.filter(o => o.verdict === "fort" || (showMoyen && o.verdict === "moyen"));
+  const forts = veilleOffers.filter(o => o.verdict === "fort");
+  let nMasquees = 0;
+  if (masquerSuivies) {
+    const avant = list.length;
+    list = list.filter(o => !isTracked(o));
+    nMasquees = avant - list.length;
+  }
+  // Novelty: mark offers discovered by the scanner since the last visit.
+  list.forEach(o => { o.isNew = veilleSeenBaseline > 0 && o.evaluatedAt > veilleSeenBaseline; });
+  // Radar order: freshest finds first (a periodically-checked radar should surface what's new on top).
+  list.sort((a, b) => (b.evaluatedAt || 0) - (a.evaluatedAt || 0));
+  const nNew = forts.filter(o => veilleSeenBaseline > 0 && o.evaluatedAt > veilleSeenBaseline).length;
+  const nLibres = forts.filter(o => !isTracked(o)).length;
+  $("#radarSelHint").textContent = forts.length
+    ? `${nLibres} offre(s) à traiter sur ${forts.length} retenue(s)${nNew ? ` · ${nNew} nouvelle(s) depuis ta dernière visite` : ""}${nMasquees ? ` · ${nMasquees} déjà au suivi masquée(s)` : ""}`
+    : "";
+  // Bulk "postuler à toutes" — only when there are untracked forts to add.
+  const btn = $("#postulerAll");
+  if (btn) {
+    const nUntracked = forts.filter(o => !isTracked(o)).length;
+    btn.hidden = nUntracked === 0;
+    btn.textContent = `Postuler à toutes (${nUntracked})`;
+  }
+  if (!list.length) {
+    // Deux vides très différents : « le radar n'a rien trouvé » et « tout est déjà
+    // traité ». Les confondre laisserait croire que la machine ne tourne plus.
+    const toutTraite = masquerSuivies && nMasquees > 0;
+    grid.innerHTML = `<div class="panel" style="grid-column:1/-1"><div class="empty">
+      <svg class="big" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+      <h3>${toutTraite ? "Tout est déjà pris en charge" : veilleLoadedOnce ? "Aucune offre « fort » pour l'instant" : "Initialisation du radar…"}</h3>
+      ${toutTraite
+        ? `Les ${nMasquees} offre(s) retenue(s) sont dans ta file. <button class="ghost mini act" id="voirSuivies">Les revoir ici</button>`
+        : "Le scanner tourne en fond 24/7 et retiendra ici les offres évaluées « fit fort ». Reviens quand tu veux."}</div></div>`;
+    const vs = $("#voirSuivies");
+    if (vs) vs.onclick = () => { $("#radarSuivies").checked = false; setRadarSuivies(false); renderVeilleGrid(); };
+    return;
+  }
+  const trackedUrls = new Set(tracker.map(t => t.source));
+  // When "Moyen" is off, every card is Fort — the chip is noise; show it only in a mixed list.
+  grid.innerHTML = list.map(j => cardHtml(j, trackedUrls, false, !showMoyen)).join("")
+    + (nMasquees ? `<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--mut);font-size:13px">
+        ${nMasquees} offre(s) déjà au suivi sont masquée(s).
+        <button class="ghost mini act" id="voirSuivies">Les afficher</button></div>` : "");
+  const vs = $("#voirSuivies");
+  if (vs) vs.onclick = () => { $("#radarSuivies").checked = false; setRadarSuivies(false); renderVeilleGrid(); };
+  wireCards(grid, () => veilleOffers, false);
+}
+
+function startVeillePolling() { pollScanner(); }   // instant refresh when entering the tab
+
+// Le suivi des candidatures vit désormais sur sa PAGE dédiée (/suivi) : statuts,
+// réponses reçues, relances, taux par plateforme. Il y avait ici une seconde
+// interface sur le MÊME fichier CSV, avec ses propres colonnes et ses propres règles
+// de relance : deux vérités sur les mêmes candidatures. Elle a été retirée, le
+// cockpit garde seulement ce qu'il est seul à faire, chercher et veiller.
+
+// auto-save (debounced) — every mutation persists; consistent with +Suivre
+function saveTracker(immediate) {
+  clearTimeout(saveTimer);
+  const run = async () => {
+    try {
+      const r = await fetch("/api/tracker", { method: "PUT", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ rows: tracker }) });
+      if (r.ok) setStatus("#trackerStatus", "Enregistré dans job_search_tracker.csv", "ok");
+      else setStatus("#trackerStatus", "Échec de l’enregistrement. Tes lignes sont conservées ici, réessaie.", "err");
+    } catch { setStatus("#trackerStatus", "Hors ligne. Lignes conservées ici, elles seront réenregistrées.", "err"); }
+  };
+  if (immediate) run(); else saveTimer = setTimeout(run, 600);
+}
+
+// ---------- undo toast ----------
+let toastTimer = null;
+function showToast(msg, onUndo) {
+  clearTimeout(toastTimer);
+  $("#toastMsg").textContent = msg;
+  $("#toast").classList.add("show");
+  const undo = $("#toastUndo");
+  undo.hidden = !onUndo;                                // plain confirmations carry no undo
+  if (onUndo) {
+    undo.onclick = () => { onUndo(); hideToast(); };
+    undo.onfocus = () => clearTimeout(toastTimer);     // pause while focused (keyboard/SR)
+    undo.onblur = () => { toastTimer = setTimeout(hideToast, 6000); };
+    toastTimer = setTimeout(hideToast, 6000);
+    undo.focus();                                      // move focus so it's reachable
+  } else {
+    toastTimer = setTimeout(hideToast, 4000);          // role="alert" announces it; no focus grab
+  }
+}
+function hideToast() { $("#toast").classList.remove("show"); }
+
+// ---------- assistant (Claude headless : fit / dossier / entretien) ----------
+const KIND_LABEL = { fit: "Évaluation de fit", apply: "Dossier (CV + lettre)", interview: "Préparation entretien" };
+const KIND_INTRO = {
+  fit: "L'IA lit l'offre et la compare à ton profil (CLAUDE.md). Compte ~20 à 40 secondes. Le verdict et le détail s'afficheront ici.",
+  apply: "L'IA prépare ton dossier : analyse de l'offre → CV ciblé → lettre de motivation → compilation PDF. Compte 1 à 3 minutes. Les PDF apparaîtront en bas, prêts à télécharger.",
+  interview: "L'IA prépare ta séance : questions probables, trames de réponse (méthode STAR) et questions à poser. Compte ~30 secondes.",
+};
+let asstPoll = null, asstReturnFocus = null;
+
+// Tiny, safe Markdown → HTML (escape first, then re-introduce a known subset).
+function mdToHtml(md) {
+  // Anti-slop at render time: a spaced em/en-dash (the LLM appositive tell) → a French colon.
+  // New reports avoid it at the prompt level; this also cleans older stored reports.
+  const lines = esc((md || "").replace(/ [—–] /g, " : ")).split("\n");
+  const out = []; let list = null;   // null | "ul" | "ol"
+  const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  // Keep italics, code and links — but DROP inline bold emphasis (calmer; over-bolded tech
+  // terms read as AI slop). Section headers, written as a bold-only line, are re-added below.
+  const inline = (s) => s
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/(^|[^*])\*(?!\s)([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+  // Section headers: a short line that is only a known keyword — with optional ** and an echoed
+  // instruction like "(3 puces…)" that we strip. Covers both clean and older template-y reports.
+  const section = /^\s*\*{0,2}\s*(Forces|Écarts|Ecarts|Points? forts?|Recommandation|Recommendation|Synthèse)\s*\*{0,2}\s*(?:\([^)]*\))?\s*[:：]?\s*$/i;
+  const boldOnly = /^\s*\*\*([^*]+)\*\*\s*[:：]?\s*$/;   // any other whole-line **X** → subhead
+  for (const ln of lines) {
+    if (/^#{1,4}\s+/.test(ln)) { closeList(); out.push("<h3>" + inline(ln.replace(/^#{1,4}\s+/, "")) + "</h3>"); continue; }
+    const sh = ln.match(section);
+    if (sh) { closeList(); out.push('<p class="why-head">' + sh[1].replace(/^\w/, m => m.toUpperCase()) + "</p>"); continue; }
+    const bh = ln.match(boldOnly);
+    if (bh) { closeList(); out.push('<p class="why-head">' + inline(bh[1]) + "</p>"); continue; }
+    if (/^\s*\d+\.\s+/.test(ln)) { if (list !== "ol") { closeList(); out.push("<ol>"); list = "ol"; }
+      out.push("<li>" + inline(ln.replace(/^\s*\d+\.\s+/, "")) + "</li>"); continue; }
+    if (/^\s*[-*]\s+/.test(ln)) { if (list !== "ul") { closeList(); out.push("<ul>"); list = "ul"; }
+      out.push("<li>" + inline(ln.replace(/^\s*[-*]\s+/, "")) + "</li>"); continue; }
+    closeList();
+    if (ln.trim() === "") out.push("<br>"); else out.push("<p>" + inline(ln) + "</p>");
+  }
+  closeList();
+  return out.join("\n");
+}
+
+function fileLink(rel) {
+  const name = rel.split("/").pop();
+  const isPdf = /\.pdf$/i.test(rel);
+  return `<a href="/api/file?path=${encodeURIComponent(rel)}${isPdf ? "" : "&download"}" target="_blank" rel="noopener">${ICON.doc}${esc(name)}</a>`;
+}
+
+async function openAssistant(kind, posting) {
+  asstReturnFocus = document.activeElement;
+  $("#asstKind").textContent = KIND_LABEL[kind] || kind;
+  $("#asstTitle").textContent = [posting.title, posting.company].filter(Boolean).join(" · ") || "Offre";
+  const log = $("#asstLog"), result = $("#asstResult"), files = $("#asstFiles");
+  log.className = "asst-log"; log.textContent = "";
+  result.innerHTML = `<p class="asst-intro">${esc(KIND_INTRO[kind] || "")}</p>`; files.innerHTML = "";
+  $("#asstBackdrop").classList.remove("hidden");
+  $("#asst").classList.remove("hidden");
+  $("#asstClose").focus();
+
+  let id;
+  try {
+    const r = await fetch("/api/assistant/" + kind, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(posting),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "erreur serveur");
+    id = data.id;
+  } catch (e) {
+    log.innerHTML = `<span style="color:var(--danger)">Échec du lancement : ${esc(e.message)}</span>`;
+    return;
+  }
+
+  const tick = async () => {
+    let j;
+    try { j = await (await fetch("/api/job?id=" + id)).json(); } catch { return; }
+    const running = j.status === "running";
+    const secs = Math.round((j.elapsedMs || 0) / 1000);
+    log.textContent = (j.log || []).join("\n");
+    log.scrollTop = log.scrollHeight;
+    if (running) {
+      $("#asstKind").innerHTML = `${KIND_LABEL[kind] || kind} <span class="spin"></span> ${secs}s`;
+      return;
+    }
+    clearInterval(asstPoll); asstPoll = null;
+    $("#asstKind").textContent = `${KIND_LABEL[kind] || kind} · ${secs}s`;
+    if (j.status === "error") {
+      result.innerHTML = `<p style="color:var(--danger)">Échec : ${esc(j.error || "inconnu")}</p>`;
+    } else {
+      log.classList.add("done");
+      result.innerHTML = mdToHtml(j.result);
+      if (j.files && j.files.length) {
+        files.innerHTML = `<div class="asst-files-head">${ICON.check}${kind === "apply" ? "Dossier prêt : télécharge tes PDF" : "Fichiers générés"}</div>` + j.files.map(fileLink).join("");
+      }
+      if (kind === "fit" && posting.url) {
+        const v = verdictOf(j.result);
+        if (v) saveFits([{ key: posting.url, verdict: v, title: posting.title, company: posting.company }]);
+      }
+      // Attach a generated dossier's PDFs to its tracked row so they stay re-downloadable there.
+      // Générer un dossier vaut intention de candidater : si l'offre n'est pas encore suivie, on la crée.
+      if (kind === "apply" && j.files && j.files.length) {
+        const cv = j.files.find(f => /^cv\/.*\.pdf$/i.test(f));
+        const cover = j.files.find(f => /^cover_letters\/.*\.pdf$/i.test(f));
+        let row = tracker.find(t => (posting.url && t.source && t.source === posting.url) || (!posting.url && posting.company && t.company === posting.company));
+        let ch = false;
+        if (!row) { row = trackerRow(posting); tracker.push(row); updateTrackerCount(); ch = true; }
+        if (cv && row.cv_file !== cv) { row.cv_file = cv; ch = true; }
+        if (cover && row.cover_letter_file !== cover) { row.cover_letter_file = cover; ch = true; }
+        if (ch) saveTracker(true);   // la ligne apparaîtra sur /suivi
+      }
+    }
+  };
+  clearInterval(asstPoll);
+  asstPoll = setInterval(tick, 1400);
+  tick();
+}
+
+function closeAssistant() {
+  clearInterval(asstPoll); asstPoll = null;
+  // Un dossier vient peut-être d'être produit : la file doit le refléter sans que
+  // l'utilisateur ait à recharger la page pour s'en apercevoir.
+  if (document.querySelector("#tab-btn-postuler")?.getAttribute("aria-selected") === "true") window.APostuler?.charger();
+  $("#asst").classList.add("hidden");
+  $("#asstBackdrop").classList.add("hidden");
+  if (asstReturnFocus && asstReturnFocus.focus) asstReturnFocus.focus();
+}
+$("#asstClose").onclick = closeAssistant;
+$("#asstBackdrop").onclick = () => { closeAssistant(); closeBatch(); closeWhy(); closeKbd(); };
+
+// Fit reasoning overlay — reads the scanner's stored analysis, no re-run.
+let whyReturnFocus = null;
+async function openWhy(j) {
+  if (!j) return;
+  whyReturnFocus = document.activeElement;
+  $("#whyTitle").textContent = [j.title, j.company].filter(Boolean).join(" · ") || "Offre";
+  // Le rapport ne voyage plus avec le sondage d'état : on le demande maintenant, pour
+  // cette offre seulement. L'attente est d'une requête locale, donc invisible, mais on
+  // le dit quand même plutôt que de laisser une modale vide.
+  $("#whyBody").innerHTML = j.report ? mdToHtml(j.report) : `<p class="asst-intro">Chargement de l'analyse…</p>`;
+  $("#asstBackdrop").classList.remove("hidden");
+  $("#why").classList.remove("hidden");
+  $("#whyClose").focus();
+  if (j.report) return;
+  try {
+    const r = await fetch("/api/radar/rapport?id=" + encodeURIComponent(j.id));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "indisponible");
+    j.report = d.report;                       // gardé en mémoire : une seule requête par offre
+    $("#whyBody").innerHTML = mdToHtml(d.report || "_Analyse indisponible._");
+  } catch (e) {
+    $("#whyBody").innerHTML = `<p class="asst-intro">Analyse indisponible : ${esc(e.message)}</p>`;
+  }
+}
+function closeWhy() {
+  if ($("#why").classList.contains("hidden")) return;
+  $("#why").classList.add("hidden");
+  $("#asstBackdrop").classList.add("hidden");
+  if (whyReturnFocus && whyReturnFocus.focus) whyReturnFocus.focus();
+}
+$("#whyClose").onclick = closeWhy;
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("#asst").classList.contains("hidden")) closeAssistant();
+  else if (!$("#why").classList.contains("hidden")) closeWhy();
+  else if (!$("#batch").classList.contains("hidden")) closeBatch();
+});
+
+// ---------- batch fit (évaluer plusieurs postes en parallèle) ----------
+const BATCH_LIMIT = 4;          // max fits en vol simultané (ménage le VPS)
+let batchReturnFocus = null, batchActive = false;
+let batchItems = [], batchDone = false;
+const CATS = ["fort", "moyen", "faible", "autres"];   // "autres" = sans verdict / échec
+const CAT_LABEL = { fort: "Fort", moyen: "Moyen", faible: "Faible", autres: "Autres" };
+const CAT_DOT = { fort: "st-offre", moyen: "st-entretien", faible: "st-refuse", autres: "st-abandonne" };
+const batchShown = new Set(CATS);   // catégories affichées (filtre)
+function catOf(it) {
+  if (it.status === "err") return "autres";
+  if (["fort", "moyen", "faible"].includes(it.verdict)) return it.verdict;
+  return "autres";
+}
+
+function updateSelbar() {
+  $("#selCount").textContent = selected.size;
+  $("#selbar").classList.toggle("show", selected.size > 0);
+}
+$("#selClear").onclick = () => {
+  selected.clear();
+  document.querySelectorAll(".jc-sel").forEach(cb => { cb.checked = false; cb.closest(".jobcard").classList.remove("sel"); });
+  updateSelbar();
+};
+$("#selFit").onclick = () => {
+  const jobs = lastResults.filter(j => selected.has(j.id));
+  if (jobs.length) runBatchFit(jobs);
+};
+
+function verdictOf(md) {
+  const m = /verdict\s*:?\s*\**\s*(fort|moyen|faible)/i.exec(md || "");
+  return m ? m[1].toLowerCase() : null;
+}
+const VRANK = { fort: 0, moyen: 1, faible: 2, autres: 3 };
+
+function startFit(posting) {
+  return fetch("/api/assistant/fit", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(posting),
+  }).then(r => r.json());
+}
+function awaitJob(id) {
+  return new Promise((resolve) => {
+    const iv = setInterval(async () => {
+      let j; try { j = await (await fetch("/api/job?id=" + id)).json(); } catch { return; }
+      if (j.status && j.status !== "running") { clearInterval(iv); resolve(j); }
+    }, 1500);
+  });
+}
+async function pool(items, limit, worker) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (i < items.length) { const idx = i++; await worker(items[idx], idx); }
+  }));
+}
+
+function runBatchFit(jobs) {
+  batchReturnFocus = document.activeElement;
+  batchActive = true; batchDone = false;
+  CATS.forEach(c => batchShown.add(c));            // filtre réinitialisé à chaque scan
+  batchItems = jobs.map(j => ({ job: j, status: "queued", verdict: null, result: "" }));
+  $("#batchTitle").textContent = `${jobs.length} poste(s)`;
+  $("#asstBackdrop").classList.remove("hidden");
+  $("#batch").classList.remove("hidden");
+  $("#batchClose").focus();
+  renderBatch();
+
+  pool(batchItems, BATCH_LIMIT, async (it) => {
+    if (!batchActive) return;
+    it.status = "running"; renderBatch();
+    try {
+      const start = await startFit({ title: it.job.title, company: it.job.company, location: it.job.location, url: it.job.url });
+      if (!start.id) throw new Error(start.error || "démarrage impossible");
+      const j = await awaitJob(start.id);
+      if (j.status === "error") { it.status = "err"; it.result = j.error || "échec"; }
+      else { it.status = "done"; it.result = j.result || ""; it.verdict = verdictOf(it.result); }
+    } catch (e) { it.status = "err"; it.result = String(e.message || e); }
+    renderBatch();
+  }).then(() => {
+    if (!batchActive) return;
+    batchDone = true;
+    const recs = batchItems.filter(it => it.status === "done" && it.verdict)
+      .map(it => ({ key: it.job.url, verdict: it.verdict, title: it.job.title, company: it.job.company }));
+    if (recs.length) saveFits(recs);      // persiste les verdicts pour le filtre du dashboard
+    renderBatch();
+  });
+}
+
+function renderBatch() {
+  const items = batchItems;
+  const done = items.filter(i => i.status === "done" || i.status === "err").length;
+  const running = items.filter(i => i.status === "running").length;
+  const cnt = c => items.filter(i => catOf(i) === c).length;
+
+  // Header stats + filter chips (chips only once the scan is done)
+  if (batchDone) {
+    $("#batchStats").textContent = `Terminé : ${cnt("fort")} fort · ${cnt("moyen")} moyen · ${cnt("faible")} faible${cnt("autres") ? " · " + cnt("autres") + " autres" : ""}. Filtre :`;
+    $("#batchFilter").innerHTML = CATS.filter(c => cnt(c) > 0).map(c => {
+      const on = batchShown.has(c);
+      return `<button class="fchip" data-cat="${c}" aria-pressed="${on}">
+        <span class="fdot ${CAT_DOT[c]}"></span>${CAT_LABEL[c]} <span class="num">${cnt(c)}</span></button>`;
+    }).join("");
+    $("#batchFilter").querySelectorAll(".fchip").forEach(ch => ch.onclick = () => {
+      const c = ch.dataset.cat;
+      if (batchShown.has(c)) batchShown.delete(c); else batchShown.add(c);
+      renderBatch();
+    });
+  } else {
+    $("#batchStats").textContent = `${done}/${items.length} évalués · ${running} en cours…`;
+    $("#batchFilter").innerHTML = "";
+  }
+
+  // Sort best-first once done; apply the verdict filter only when done
+  let view = items.map((it, idx) => ({ it, idx }));
+  if (batchDone) {
+    view.sort((a, b) => VRANK[catOf(a.it)] - VRANK[catOf(b.it)]);
+    view = view.filter(v => batchShown.has(catOf(v.it)));
+  }
+
+  if (batchDone && view.length === 0) {
+    $("#batchList").innerHTML = `<div class="batch-empty">Aucune annonce dans les catégories affichées. Réactive un filtre ci-dessus.</div>`;
+    return;
+  }
+
+  $("#batchList").innerHTML = view.map(({ it, idx }) => {
+    let badge;
+    if (it.status === "queued") badge = `<span class="bverdict v-run">en file</span>`;
+    else if (it.status === "running") badge = `<span class="bverdict v-run"><span class="spin"></span> analyse</span>`;
+    else if (it.status === "err") badge = `<span class="bverdict v-err">échec</span>`;
+    else badge = `<span class="bverdict v-${it.verdict || "run"}">${(it.verdict || "n/a").toUpperCase()}</span>`;
+    const canOpen = it.status === "done" || it.status === "err";
+    return `<div class="bitem">
+      <div class="bitem-row">
+        ${badge}
+        <div class="b-main">
+          <div class="b-title">${esc(it.job.title)}</div>
+          <div class="b-co">${esc(it.job.company || "")}</div>
+        </div>
+        ${canOpen ? `<button class="ghost mini act batch-toggle" data-i="${idx}">Voir</button>` : ""}
+      </div>
+      <div class="bitem-report" data-report="${idx}">${it.result ? mdToHtml(it.result) : ""}</div>
+    </div>`;
+  }).join("");
+  $("#batchList").querySelectorAll(".batch-toggle").forEach(b => b.onclick = () => {
+    const rep = $("#batchList").querySelector(`[data-report="${b.dataset.i}"]`);
+    const open = rep.classList.toggle("open");
+    b.textContent = open ? "Masquer" : "Voir";
+  });
+}
+
+function closeBatch() {
+  if ($("#batch").classList.contains("hidden")) return;
+  batchActive = false;
+  $("#batch").classList.add("hidden");
+  $("#asstBackdrop").classList.add("hidden");
+  applyRefine();   // reflète les nouveaux verdicts sans perdre les filtres d'affinage
+  if (batchReturnFocus && batchReturnFocus.focus) batchReturnFocus.focus();
+}
+$("#batchClose").onclick = closeBatch;
+function setRadarSuivies(on) { try { localStorage.setItem("radarSuivies", on ? "1" : "0"); } catch {} }
+// Par défaut ON : un radar montre ce qui reste à faire, pas ce qui est fait.
+try { const v = localStorage.getItem("radarSuivies"); $("#radarSuivies").checked = v === null ? true : v === "1"; } catch {}
+$("#radarSuivies").onchange = () => { setRadarSuivies($("#radarSuivies").checked); renderVeilleGrid(); };
+try { $("#radarMoyen").checked = localStorage.getItem("radarMoyen") === "1"; } catch {}
+$("#radarMoyen").onchange = () => { try { localStorage.setItem("radarMoyen", $("#radarMoyen").checked ? "1" : "0"); } catch {} renderVeilleGrid(); };
+$("#postulerAll").onclick = postulerToutes;
+$("#rescanBtn").onclick = async () => {
+  const b = $("#rescanBtn"); b.disabled = true;
+  try {
+    const r = await fetch("/api/scanner/run", { method: "POST" });
+    if (r.status === 202) { showToast("Scan lancé. Les nouvelles offres apparaîtront ici dans quelques minutes."); pollScanner(); }
+    else if (r.status === 409) showToast("Un scan est déjà en cours.");
+    else showToast("Impossible de lancer le scan.");
+  } catch { showToast("Impossible de lancer le scan (réseau)."); }
+};
+$("#reportBtn").onclick = async () => {
+  const b = $("#reportBtn"); b.disabled = true; b.textContent = "📤 Envoi…";
+  try {
+    const r = await fetch("/api/report/send", { method: "POST" });
+    const d = await r.json().catch(() => ({}));
+    const n = d?.report?.offers?.length ?? 0;
+    if (r.status === 503) showToast("Aucun canal de notification configuré (NOTIFY_CHANNELS).");
+    else if (d.sent) showToast(`Rapport envoyé : ${n} offre(s) forte(s) en attente.`);
+    else showToast(d.reason ? `Rapport non envoyé : ${d.reason}` : "Échec de l'envoi du rapport.");
+  } catch { showToast("Impossible d'envoyer le rapport (réseau)."); }
+  finally { b.disabled = false; b.textContent = "📤 Envoyer le rapport"; }
+};
+window.addEventListener("beforeunload", () => {
+  if (document.querySelector("#tab-btn-veille")?.getAttribute("aria-selected") === "true") markVeilleSeen();
+});
+
+// ---------- modal focus containment ----------
+// Every modal shares #asstBackdrop; when it's visible, mark the page behind it `inert`
+// so Tab and assistive tech stay inside the open dialog (dialogs live outside <main>).
+(function () {
+  const bg = $("#asstBackdrop");
+  const behind = ["header", "main"].map(s => document.querySelector(s))
+    .concat([$("#selbar"), $("#toast")]).filter(Boolean);
+  const sync = () => {
+    const open = !bg.classList.contains("hidden");
+    behind.forEach(el => open ? el.setAttribute("inert", "") : el.removeAttribute("inert"));
+  };
+  new MutationObserver(sync).observe(bg, { attributes: true, attributeFilter: ["class"] });
+})();
+
+// ---------- keyboard shortcuts + shortcuts help ----------
+let kbdReturnFocus = null;
+function anyModalOpen() {
+  return ["#asst", "#why", "#batch", "#kbd"].some(s => !$(s).classList.contains("hidden"));
+}
+function openKbd() {
+  kbdReturnFocus = document.activeElement;
+  $("#asstBackdrop").classList.remove("hidden");
+  $("#kbd").classList.remove("hidden");
+  $("#kbdClose").focus();
+}
+function closeKbd() {
+  if ($("#kbd").classList.contains("hidden")) return;
+  $("#kbd").classList.add("hidden");
+  $("#asstBackdrop").classList.add("hidden");
+  if (kbdReturnFocus && kbdReturnFocus.focus) kbdReturnFocus.focus();
+}
+$("#kbdClose").onclick = closeKbd;
+$("#kbdBtn").onclick = openKbd;
+
+document.addEventListener("keydown", (e) => {
+  // Ignore when typing, using modifiers, or inside a dialog (Esc is handled separately).
+  const t = e.target;
+  const typing = t && (t.matches("input, select, textarea") || t.isContentEditable);
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "Escape") { closeKbd(); return; }
+  if (typing || anyModalOpen()) return;
+  // « / » = filtrer l'onglet COURANT. Les onglets À postuler et Suivi ont leur propre
+  // champ et leur propre écouteur : sans cette garde, celui-ci basculait d'abord sur
+  // Recherche, et le focus des deux autres atterrissait dans un champ devenu caché.
+  if (e.key === "/") {
+    const actif = document.querySelector('[role="tab"][aria-selected="true"]')?.id;
+    if (actif === "tab-btn-postuler" || actif === "tab-btn-suivi") return;
+    e.preventDefault(); selectTab($("#tab-btn-search")); $("#q").focus(); $("#q").select();
+  }
+  else if (e.key === "1") { selectTab($("#tab-btn-search"), true); }
+  else if (e.key === "2") { selectTab($("#tab-btn-veille"), true); }
+  else if (e.key === "3") { selectTab($("#tab-btn-postuler"), true); }
+  else if (e.key === "4") { selectTab($("#tab-btn-suivi"), true); }
+  else if (e.key === "?") { e.preventDefault(); openKbd(); }
+});
+
+// ---------- persist search form + active tab across reloads ----------
+const FORM_FIELDS = ["q", "location", "remote", "jobage", "limit"];
+function saveForm() {
+  try {
+    const o = {}; FORM_FIELDS.forEach(id => o[id] = $("#" + id).value);
+    localStorage.setItem("searchForm", JSON.stringify(o));
+  } catch {}
+}
+function restoreForm() {
+  try {
+    const o = JSON.parse(localStorage.getItem("searchForm") || "null");
+    if (o) FORM_FIELDS.forEach(id => { if (o[id] != null && o[id] !== "") $("#" + id).value = o[id]; });
+  } catch {}
+}
+FORM_FIELDS.forEach(id => { const el = $("#" + id); el.addEventListener("change", saveForm); el.addEventListener("input", saveForm); });
+
+function restoreTab() {
+  let id; try { id = localStorage.getItem("activeTab"); } catch {}
+  const btn = id && document.getElementById(id);
+  if (btn && btn.id !== "tab-btn-search") selectTab(btn);
+}
+
+restoreForm();
+renderRecent();                        // populate the keyword-field history suggestions
+loadFits();
+loadTracker().then(restoreTab);        // restore last tab once its data is ready
+renderSearchIdle();                    // orientation before the first search
+pollScanner();                         // prime masthead telemetry + Veille badge at boot
+setInterval(pollScanner, 8000);        // keep the radar gauge live on every tab
+</script>
+<script>
+// ===== À postuler (porté depuis /postuler, portée isolée) =====
+window.APostuler = (() => {
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ICON = {
+  ext: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 13v5a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h5"/></svg>',
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/></svg>',
+  horloge: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 7l8 6 8-6"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+};
+
+let data = { aFaire: [], bloquees: [], sansIssue: [], envoyees: [] };
+let chargeEnCours = false, chargee = false, empreinte = "";
+const fmtSalaire = window.fmtSalaire;   // même abrègement partout, une seule définition
+let q = "", direct = false, proche = false, ordre = "priorite";
+// Le sous-titre doit dire l'ordre RÉEL : il annonçait « la plus proche d'abord » quel
+// que soit le tri choisi.
+const ORDRE_DIT = {
+  priorite: "les plus urgentes d'abord (fraîcheur, trajet, temps que ça coûte)",
+  trajet: "de la plus proche à la plus lointaine",
+  fraicheur: "de la plus fraîche à la plus ancienne",
+  entreprise: "par ordre alphabétique",
+};
+const ageDe = (o) => {
+  const d = o.date && /^\d{4}-\d{2}-\d{2}/.exec(o.date);
+  return d ? Math.floor((Date.now() - Date.parse(d[0] + "T12:00:00Z")) / 86400000) : 999;
+};
+const TRIS = {
+  // Le serveur a déjà classé par priorité : on ne recalcule pas, on respecte son ordre.
+  priorite: null,
+  trajet: (a, b) => (a.minutes ?? 1e6) - (b.minutes ?? 1e6),
+  fraicheur: (a, b) => ageDe(a) - ageDe(b),
+  entreprise: (a, b) => String(a.company || "").localeCompare(String(b.company || ""), "fr"),
+};
+
+// Le temps de trajet réel prime sur la distance à vol d'oiseau : deux communes à la même
+// distance peuvent être à quarante minutes d'écart. Quand le calculateur de trajet n'a
+// pas répondu (ou n'est pas configuré), on retombe sur les kilomètres, en le disant.
+function chipTrajet(o) {
+  if (o.minutes != null && !Number.isNaN(o.minutes)) {
+    const loin = o.minutes > Math.round(limiteTrajet() * 0.78);
+    return `<span class="ap-chip${loin ? " ap-loin" : ""}" title="Trajet porte-à-porte estimé${CFG.homeLabel ? " depuis " + CFG.homeLabel : ""}">${ICON.horloge}${o.minutes} min</span>`;
+  }
+  if (o.km == null) return `<span class="ap-chip">lieu inconnu</span>`;
+  return `<span class="ap-chip${o.km > 20 ? " ap-loin" : ""}" title="Distance à vol d'oiseau, temps de trajet inconnu">${o.km.toFixed(0)} km</span>`;
+}
+
+const BLOCAGE_DIT = {
+  "already-submitted": "Candidature déjà envoyée ou preuve d'envoi existante.",
+  "confirmation-required": "Un envoi a peut-être atteint l'employeur : vérification manuelle nécessaire avant toute nouvelle tentative.",
+  abandoned: "Offre écartée après examen par l'agent.",
+  "active-attempt": "Une tentative est déjà en cours.",
+  "manual-required": "Une action humaine est nécessaire pour terminer cette candidature.",
+  "question-unresolved": "Une question obligatoire nécessite ta réponse.",
+  blocked: "Le site bloque l'automatisation (compte, CGU, CAPTCHA ou route indisponible).",
+  "french-not-verified": "Le parcours de candidature en français n'a pas pu être vérifié.",
+  "fit-not-eligible": "L'adéquation au profil n'est pas assez établie pour un envoi autonome.",
+  "closed-offer": "L'annonce paraît fermée.",
+};
+
+function carte(o, i, faite, liste = "aFaire") {
+  const lettre = o.lettre
+    ? `<a class="ap-btn" href="/api/lettre?f=${encodeURIComponent(o.lettre)}" target="_blank" rel="noopener">${ICON.doc}Lettre</a>` : "";
+  // Le dossier ciblé (CV réécrit pour l'offre + lettre) est ce qui coûte le plus de
+  // temps à l'utilisateur et ce que la machine fait le mieux. Il existait, mais seulement sur
+  // les cartes de la veille : pas là où il travaille réellement. Une fois produit, il
+  // se retélécharge au lieu de se refabriquer.
+  // Certaines annonces se candidatent par courriel, et c'est le cas de TOUTES celles du
+  // portail de l'emploi public (3 sur 3 mesurées). Un mailto pré-rempli évite de
+  // recopier l'adresse et de chercher quoi mettre en objet.
+  const objet = `Candidature au poste de ${o.title || "développeur"}${o.company ? ` (${o.company})` : ""}`;
+  const mail = o.email
+    ? `<a class="ap-btn" href="mailto:${esc(o.email)}?subject=${encodeURIComponent(objet)}"
+         title="Écrire à ${esc(o.email)} : l'objet est pré-rempli, le corps reste à toi">${ICON.mail}Écrire le mail</a>`
+    : "";
+  const dossier = (o.cvPdf || o.lettrePdf)
+    ? `${o.cvPdf ? `<a class="ap-btn" href="/api/file?path=${encodeURIComponent(o.cvPdf)}&download" title="CV ciblé sur cette offre">${ICON.doc}CV</a>` : ""}
+       ${o.lettrePdf ? `<a class="ap-btn" href="/api/file?path=${encodeURIComponent(o.lettrePdf)}&download" title="Lettre de motivation ciblée">${ICON.doc}Lettre ciblée</a>` : ""}`
+    // Pas de bouton sur les sections « sans issue » et « envoyées » : elles rendent
+    // leurs cartes avec i = -1, le bouton n'aurait rien à quoi se rattacher. Un bouton
+    // qui ne fait rien est pire que pas de bouton.
+    : (faite || i < 0) ? ""
+    : `<button class="ap-act ap-mini" data-liste="${liste}" data-dossier="${i}" title="Générer un CV et une lettre adaptés à cette offre (quelques minutes)">${ICON.doc}Préparer le dossier</button>`;
+  const lien = o.lien
+    ? `<a class="ap-btn ap-primaire" href="${esc(o.lien)}" target="_blank" rel="noopener" data-ouvre="${i}">${ICON.ext}${o.lienDirect ? "Postuler" : "Voir l'annonce"}</a>` : "";
+  const postule = faite ? "" : `<button class="ap-act ap-mini ap-postule" data-liste="${liste}" data-postule="${i}"
+    title="Confirmer que la candidature a bien été envoyée">${ICON.check}J'ai postulé</button>`;
+  const supprimer = faite ? "" : `<button class="ap-act ap-mini ap-supprimer" data-liste="${liste}" data-supprimer="${i}"
+    title="Retirer cette offre parce qu'elle ne convient pas">${ICON.trash}Supprimer</button>`;
+  const recit = o.recit
+    ? `<details><summary>Ce que l'agent a trouvé</summary><pre class="ap-recit">${esc(o.recit)}</pre></details>` : "";
+  const mur = o.action ? `<div class="ap-mur">${esc(o.action)}</div>` : "";
+  const blocage = o.blocage
+    ? `<div class="ap-blocage"><strong>Pourquoi Hermes ne l'envoie pas :</strong> ${esc(BLOCAGE_DIT[o.blocage] || o.blocage)}</div>` : "";
+  // Une annonce fermée n'est pas retirée de la file : le site carrières de l'employeur
+  // peut encore accepter une candidature spontanée. Elle est signalée et reléguée.
+  // Pourquoi cette offre est à cet endroit de la liste. Un ordre qu'on ne comprend pas
+  // est un ordre qu'on ne suit pas : le score se justifie ou il ne sert à rien.
+  const p = o.priorite || {};
+  const bouts = [...(p.raisons || []), p.frein ? `mais ${p.frein}` : ""].filter(Boolean);
+  const raisons = bouts.length
+    ? `<div class="ap-raisons">${bouts.map((r, i) => `<span class="${i === bouts.length - 1 && p.frein ? "ap-frein" : ""}">${esc(r)}</span>`).join(" · ")}</div>`
+    : "";
+  const fermee = o.morte
+    ? `<span class="ap-chip ap-fermee" title="Le lien ne mène plus à l'annonce${o.motifMort ? " : " + esc(o.motifMort) : ""}">annonce fermée</span>` : "";
+  return `<article class="ap-offre${faite ? " ap-faite" : ""}${o.blocage ? " ap-bloquee" : ""}${o.morte ? " ap-morte" : ""}">
+    <div class="ap-tete">
+      <span class="ap-boite">${esc(o.company) || "Entreprise ?"}</span>
+      <span class="ap-meta">
+        ${fermee}
+        ${o.peuCandidatures ? `<span class="ap-chip ap-rare" title="L'APEC signale que cette offre a reçu peu de candidatures">peu candidatée</span>` : ""}
+        ${o.salary && fmtSalaire(o.salary) ? `<span class="ap-chip ap-paie" title="Rémunération annoncée sur l'annonce : ${esc(o.salary)}">${esc(fmtSalaire(o.salary))}</span>` : ""}
+        ${o.lienDirect ? `<span class="ap-chip ap-direct" title="L'agent a trouvé l'adresse exacte du formulaire">formulaire trouvé</span>` : ""}
+        ${chipTrajet(o)}
+      </span>
+    </div>
+    <div class="ap-poste">${esc(o.title)}${o.lieu ? ` · ${esc(o.lieu)}` : ""}</div>
+    ${raisons}
+    <div class="ap-actions">${lien}${mail}${dossier}${lettre}${postule}${supprimer}</div>
+    ${blocage}${mur}${recit}
+  </article>`;
+}
+
+function visibles(list) {
+  const cmp = TRIS[ordre];
+  const filtrees = list.filter(o => {
+    if (q && !`${o.company} ${o.title} ${o.lieu}`.toLowerCase().includes(q)) return false;
+    if (direct && !o.lienDirect) return false;
+    if (proche && !(o.minutes != null ? o.minutes <= 70 : (o.km != null && o.km <= 20))) return false;
+    return true;
+  });
+  // Une annonce fermée reste dernière quel que soit l'ordre choisi : ce n'est pas un
+  // critère de tri, c'est un état.
+  return cmp ? filtrees.slice().sort((a, b) => Number(!!a.morte) - Number(!!b.morte) || cmp(a, b)) : filtrees;
+}
+
+function rendre() {
+  const vis = visibles(data.aFaire);
+  const n = data.aFaire.length;
+  const bloquees = data.bloquees || [];
+  $("#ap-sous").textContent = `${n} prête(s) pour Hermes · ${bloquees.length} bloquée(s) ou à vérifier`;
+
+  let h = "";
+  if (!n && !bloquees.length) {
+    h += `<div class="ap-vide">La file est vide. Les offres admissibles seront envoyées automatiquement par Hermes.</div>`;
+  } else if (!n) {
+    h += `<div class="ap-vide">Aucune offre n'est actuellement prête pour un envoi automatique. Les dossiers restants sont expliqués ci-dessous.</div>`;
+  } else if (!vis.length) {
+    h += `<div class="ap-vide">Aucune offre ne correspond à ce filtre. <button class="ap-act ap-mini" id="ap-reset">Tout revoir</button></div>`;
+  } else {
+    h += `<h2>À envoyer <span class="ap-n">${vis.length}${vis.length !== n ? ` / ${n}` : ""}</span></h2>`;
+    h += vis.map((o, i) => carte(o, data.aFaire.indexOf(o), false)).join("");
+  }
+
+  if (bloquees.length) {
+    h += `<h2>Intervention requise ou décision enregistrée <span class="ap-n">${bloquees.length}</span></h2>`;
+    h += bloquees.map((o, i) => carte(o, i, false, "bloquees")).join("");
+  }
+
+  if (data.sansIssue.length) {
+    h += `<h2>Vérifiées, sans issue <span class="ap-n">${data.sansIssue.length}</span></h2>`;
+    h += data.sansIssue.map((o, i) => carte(o, -1, true)).join("");
+  }
+  if (data.envoyees.length) {
+    h += `<h2>Envoyées <span class="ap-n">${data.envoyees.length}</span></h2>`;
+    h += data.envoyees.map((o) => carte(o, -1, true)).join("");
+  }
+  $("#ap-corps").innerHTML = h;
+
+  $("#ap-corps").querySelectorAll("[data-postule]").forEach(b => b.onclick = () => decider(b.dataset.liste || "aFaire", +b.dataset.postule, b, "postulé"));
+  $("#ap-corps").querySelectorAll("[data-supprimer]").forEach(b => b.onclick = () => supprimer(b.dataset.liste || "aFaire", +b.dataset.supprimer, b));
+  $("#ap-corps").querySelectorAll("[data-dossier]").forEach(b => b.onclick = () => {
+    const o = (data[b.dataset.liste || "aFaire"] || [])[+b.dataset.dossier];
+    if (!o) return;
+    // On réutilise l'assistant du cockpit : même moteur, même modale, même
+    // rattachement des PDF au suivi. Le dupliquer ici en ferait diverger deux.
+    window.openAssistant?.("apply", { title: o.title, company: o.company, url: o.offreUrl, location: o.lieu });
+  });
+  const r = $("#ap-reset");
+  if (r) r.onclick = () => { q = ""; direct = false; proche = false; $("#ap-q").value = "";
+    $("#ap-filtreDirect").setAttribute("aria-pressed", "false"); $("#ap-filtreProche").setAttribute("aria-pressed", "false"); rendre(); };
+
+  const b = document.querySelector("#postulerCount");
+  if (b) b.textContent = data.aFaire.length + bloquees.length;
+  $("#ap-pied").textContent = "Hermes envoie les offres prêtes. Les autres restent visibles avec leur blocage exact, sans être confondues avec une candidature en attente.";
+}
+
+// Deux décisions distinctes : confirmer un envoi réel, ou écarter une offre qui ne
+// convient pas. Dans les deux cas la ligne quitte la file et reste traçable au suivi.
+const supprimer = (liste, i, btn) => decider(liste, i, btn, "abandonné");
+async function decider(liste, i, btn, statut) {
+  const collection = data[liste] || [];
+  const o = collection[i];
+  if (!o) return;
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/suivi/statut", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url: o.offreUrl, company: o.company, title: o.title, status: statut }),
+    });
+    if (!r.ok) { toast("Impossible de mettre à jour le suivi"); btn.disabled = false; return; }
+    collection.splice(i, 1);
+    empreinte = "";
+    rendre();
+    window.loadTracker?.();
+    const message = statut === "postulé"
+      ? `« ${o.company || o.title} » marquée comme postulée`
+      : `« ${o.company || o.title} » supprimée de la file`;
+    toast(message, async () => {
+      await fetch("/api/suivi/statut", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ url: o.offreUrl, company: o.company, title: o.title, status: "à postuler" }),
+      });
+      empreinte = "";
+      window.loadTracker?.();
+      await charger();
+    });
+  } catch { toast("Hors ligne, réessaie"); btn.disabled = false; }
+}
+
+let tid = null;
+function toast(msg, undo) {
+  clearTimeout(tid);
+  $("#ap-toastMsg").textContent = msg;
+  const u = $("#ap-toastUndo");
+  u.hidden = !undo;
+  if (undo) u.onclick = () => { u.hidden = true; $("#ap-toast").classList.add("hidden"); undo(); };
+  $("#ap-toast").classList.remove("hidden");
+  tid = setTimeout(() => $("#ap-toast").classList.add("hidden"), undo ? 6000 : 3500);
+}
+
+async function charger() {
+  if (chargeEnCours) return;
+  chargeEnCours = true;
+  try {
+    const r = await fetch("/api/postuler");
+    if (!r.ok) throw new Error(String(r.status));
+    const prochaine = await r.json();
+    const nouvelleEmpreinte = JSON.stringify(prochaine);
+    chargee = true;
+    // Un rafraîchissement sans changement ne repeint pas la liste : le filtre, le
+    // focus et la position de lecture restent exactement où ils étaient.
+    if (nouvelleEmpreinte === empreinte) return;
+    data = prochaine;
+    empreinte = nouvelleEmpreinte;
+  } catch {
+    if (chargee) return; // une coupure passagère ne remplace pas une liste valide
+    $("#ap-sous").textContent = "La file n'a pas pu être chargée.";
+    $("#ap-corps").innerHTML = `<div class="ap-vide">Vérifie la connexion, puis actualise la page.</div>`;
+    return;
+  } finally {
+    chargeEnCours = false;
+  }
+  rendre();
+}
+
+$("#ap-q").oninput = () => { q = $("#ap-q").value.trim().toLowerCase(); rendre(); };
+$("#ap-filtreDirect").onclick = (e) => { direct = !direct; e.currentTarget.setAttribute("aria-pressed", String(direct)); rendre(); };
+$("#ap-filtreProche").onclick = (e) => { proche = !proche; e.currentTarget.setAttribute("aria-pressed", String(proche)); rendre(); };
+$("#ap-tri").onchange = () => { ordre = $("#ap-tri").value; try { localStorage.setItem("apOrdre", ordre); } catch {} rendre(); };
+try { const v = localStorage.getItem("apOrdre"); if (v && TRIS[v] !== undefined) { ordre = v; $("#ap-tri").value = v; } } catch {}
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "/" || document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA") return;
+  if (document.querySelector("#tab-btn-postuler")?.getAttribute("aria-selected") !== "true") return;
+  e.preventDefault(); $("#ap-q").focus();
+});
+
+charger();
+// La file peut changer depuis une notification ou l'agent pendant que cet onglet reste ouvert.
+// Trente secondes garde l'interface fraîche sans solliciter inutilement l'API IDFM.
+setInterval(() => { if (!document.hidden) charger(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) charger(); });
+window.addEventListener("focus", () => charger());
+
+return { charger };
+})();
+</script>
+<script>
+// ===== Suivi (porté depuis /suivi, portée isolée) =====
+window.Suivi = (() => {
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+let rows = [], stats = null, relances = [], STATUTS = [], REPONSES = [], today = "";
+let filtreQ = "", filtreStatut = "", filtreRelanceOnly = false, filtreReponseOnly = false;
+let tri = { col: "date", dir: -1 };
+let ouverte = -1;
+
+const TEINTE = {
+  "à postuler": "--st-todo", "postulé": "--st-postule", "relancé": "--st-relance",
+  "entretien": "--st-entretien", "test technique": "--st-test", "offre": "--st-offre",
+  "refusé": "--st-refuse", "sans réponse": "--st-silence", "abandonné": "--st-abandon",
+};
+const teinte = (s) => `var(${TEINTE[s] || "--st-todo"})`;
+
+const MOIS = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+function frDate(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  return `${d} ${MOIS[m - 1]} ${y}`;
+}
+function frCourt(iso) {
+  if (!iso) return "";
+  const [, m, d] = iso.split("-").map(Number);
+  return `${d} ${MOIS[m - 1]}`;
+}
+const pct = (x) => Math.round((x || 0) * 100) + " %";
+
+// ---------------------------------------------------------------- chargement
+async function charger() {
+  const r = await fetch("/api/tracker");
+  if (!r.ok) { $("#sv-entete").textContent = "Suivi illisible (" + r.status + ")"; return; }
+  const d = await r.json();
+  rows = d.rows || []; stats = d.stats; relances = d.relances || [];
+  STATUTS = d.statuts || []; REPONSES = d.reponses || []; today = d.today || "";
+  rendre();
+  majBadge();
+  verifierDoublons();
+}
+
+let enCours = null;
+async function enregistrer(msg) {
+  clearTimeout(enCours);
+  enCours = setTimeout(async () => {
+    const r = await fetch("/api/tracker", {
+      method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ rows }),
+    });
+    if (!r.ok) { toast("Échec de l'enregistrement"); return; }
+    const d = await r.json();
+    if (d.stats) { stats = d.stats; rendreChiffres(); rendreRappels(); }
+    if (msg) toast(msg);
+  }, 250);
+}
+
+// ---------------------------------------------------------------- rendu
+function rendre() { rendreChiffres(); rendreRappels(); rendreTable(); }
+
+function rendreChiffres() {
+  const s = stats;
+  $("#sv-entete").textContent =
+    `${s.total} candidature(s) · ${s.envoyees} envoyée(s) · ${s.reponses} réponse(s)`;
+
+  const k = [
+    { k: "Envoyées", v: s.envoyees, n: s.aPostuler ? `${s.aPostuler} encore à envoyer` : "" },
+    { k: "Taux de réponse", v: s.envoyees ? pct(s.tauxReponse) : "·",
+      n: s.envoyees ? `${s.reponses} sur ${s.envoyees}` : "aucune candidature envoyée",
+      cls: s.envoyees && s.tauxReponse >= 0.2 ? "sv-bon" : "" },
+    { k: "Entretiens", v: s.entretiens, n: s.envoyees ? pct(s.tauxEntretien) + " des envois" : "" },
+    { k: "Délai de réponse", v: s.delaiMedian == null ? "·" : s.delaiMedian + " j",
+      n: s.delaiMedian == null ? "pas encore mesurable" : "médiane" },
+    { k: "À relancer", v: s.relancesDues, n: s.relancesDues ? "en attente depuis 7 j ou plus" : "rien à relancer",
+      cls: s.relancesDues ? "sv-alerte" : "" },
+    { k: "Sans réponse", v: s.silence, n: s.silence ? "35 j sans nouvelle" : "" },
+  ];
+  $("#sv-kpis").innerHTML = k.map((x) => `<div class="sv-kpi ${x.cls || ""}">
+    <div class="sv-v">${esc(x.v)}</div><div class="sv-k">${esc(x.k)}</div>${x.n ? `<div class="sv-n">${esc(x.n)}</div>` : ""}
+  </div>`).join("");
+
+  // Entonnoir
+  $("#sv-pipeline").innerHTML = STATUTS.map((st) => {
+    const n = stats.parStatut[st] || 0;
+    return `<button class="sv-stage ${n ? "" : "sv-vide"}" data-st="${esc(st)}" aria-pressed="${filtreStatut === st}">
+      <span class="sv-n">${n}</span>
+      <span class="sv-l"><span class="sv-dot" style="background:${teinte(st)}"></span>${esc(st)}</span>
+    </button>`;
+  }).join("");
+  $("#sv-pipeline").querySelectorAll(".sv-stage").forEach((b) => {
+    b.onclick = () => { filtreStatut = filtreStatut === b.dataset.st ? "" : b.dataset.st; rendreChiffres(); rendreTable(); };
+  });
+
+  chartSemaines(stats.parSemaine);
+  chartPlateformes(stats.parPlateforme);
+}
+
+// Le rythme : ce que l'utilisateur a envoyé, et ce que ça a rapporté. Une semaine creuse doit
+// se voir, sinon la courbe raconte un effort régulier qui n'a pas eu lieu.
+function chartSemaines(sem) {
+  const box = $("#sv-chartSemaines");
+  if (!sem.length) { box.innerHTML = `<p class="sv-sub">Aucune candidature envoyée pour l'instant.</p>`; return; }
+  // Une seule semaine de données donnait une barre large comme tout le cadre : un
+  // pavé bleu, qui ne dit rien du rythme. On dessine toujours au moins huit semaines,
+  // en complétant vers le passé, pour que la barre garde une largeur d'histogramme et
+  // que les semaines creuses se voient comme telles.
+  const MIN_SEM = 8;
+  if (sem.length < MIN_SEM) {
+    const avant = [];
+    const d = new Date(sem[0].semaine + "T12:00:00Z");
+    for (let k = sem.length; k < MIN_SEM; k++) {
+      d.setUTCDate(d.getUTCDate() - 7);
+      avant.unshift({ semaine: d.toISOString().slice(0, 10), envoyees: 0, reponses: 0 });
+    }
+    sem = avant.concat(sem);
+  }
+  const w = 100, h = 34, n = sem.length;
+  const max = Math.max(1, ...sem.map((s) => Math.max(s.envoyees, s.reponses)));
+  const bw = w / n;
+  const barres = sem.map((s, i) => {
+    const x = i * bw, he = (s.envoyees / max) * h, hr = (s.reponses / max) * h;
+    return `<rect x="${(x + bw * 0.12).toFixed(2)}" y="${(h - he).toFixed(2)}" width="${(bw * 0.44).toFixed(2)}" height="${he.toFixed(2)}" fill="var(--acc)" rx="0.4"><title>${esc(frCourt(s.semaine))} : ${s.envoyees} envoyée(s)</title></rect>
+      <rect x="${(x + bw * 0.56).toFixed(2)}" y="${(h - hr).toFixed(2)}" width="${(bw * 0.32).toFixed(2)}" height="${hr.toFixed(2)}" fill="var(--st-offre)" rx="0.4"><title>${esc(frCourt(s.semaine))} : ${s.reponses} réponse(s)</title></rect>`;
+  }).join("");
+  const pas = Math.max(1, Math.ceil(n / 6));
+  const libelles = sem.map((s, i) => i % pas === 0 || i === n - 1
+    ? `<text x="${(i * bw + bw / 2).toFixed(2)}" y="${h + 4}" font-size="2.6" fill="var(--mut)" text-anchor="middle">${esc(frCourt(s.semaine))}</text>` : "").join("");
+  box.innerHTML = `<svg class="sv-chart" viewBox="0 0 ${w} ${h + 6}" role="img"
+      aria-label="Candidatures envoyées et réponses reçues par semaine">
+      <line x1="0" y1="${h}" x2="${w}" y2="${h}" stroke="var(--line)" stroke-width="0.3"/>
+      ${barres}${libelles}</svg>
+    <div class="sv-legend"><span class="sv-li"><span class="sv-dot" style="background:var(--acc)"></span>envoyées</span>
+      <span class="sv-li"><span class="sv-dot" style="background:var(--st-offre)"></span>réponses</span>
+      <span class="sv-li">max ${max}/semaine</span></div>`;
+}
+
+// Par plateforme : le chiffre qui dit où continuer à chercher. Le volume seul trompe
+// (LinkedIn en sort toujours vainqueur), donc la barre montre la part qui a répondu.
+function chartPlateformes(plats) {
+  const box = $("#sv-chartPlateformes");
+  if (!plats.length) { box.innerHTML = `<p class="sv-sub">Rien d'envoyé pour l'instant : ce classement apparaîtra dès les premières candidatures.</p>`; return; }
+  const max = Math.max(...plats.map((p) => p.envoyees));
+  box.innerHTML = plats.map((p) => {
+    const l = (p.envoyees / max) * 100, lr = (p.reponses / max) * 100;
+    return `<div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;font-size:13px">
+        <span>${esc(p.nom)}</span>
+        <span class="sv-mono" style="color:var(--mut)">${p.reponses}/${p.envoyees} · ${pct(p.taux)}</span>
+      </div>
+      <div style="height:8px;background:var(--panel2);border-radius:999px;overflow:hidden;margin-top:4px;position:relative">
+        <div style="position:absolute;inset:0 auto 0 0;width:${l.toFixed(1)}%;background:var(--acc);opacity:.35"></div>
+        <div style="position:absolute;inset:0 auto 0 0;width:${lr.toFixed(1)}%;background:var(--st-offre)"></div>
+      </div></div>`;
+  }).join("") + `<div class="sv-legend"><span class="sv-li"><span class="sv-dot" style="background:var(--acc);opacity:.5"></span>envoyées</span>
+      <span class="sv-li"><span class="sv-dot" style="background:var(--st-offre)"></span>réponses obtenues</span></div>`;
+}
+
+// Ce qui demande une action : les échéances d'abord (elles ont une date), les relances
+// ensuite (elles peuvent attendre un jour de plus).
+function rendreRappels() {
+  const el = $("#sv-rappels");
+  const items = [];
+  for (const e of stats.echeances) {
+    const j = e.jours;
+    const quand = j == null ? frDate(e.date) : j < 0 ? `passée (${-j} j)` : j === 0 ? "aujourd'hui" : j === 1 ? "demain" : `dans ${j} j`;
+    items.push({ urgent: j != null && j <= 1, quand, qui: e.company, quoi: `${e.label} · ${e.role}`, i: e.i });
+  }
+  rows.forEach((r, i) => {
+    const rl = relances[i];
+    if (!rl || !rl.due) return;
+    items.push({ urgent: false, quand: `relance ${rl.rang}`, qui: r.company,
+      quoi: `${rl.joursDepuis} j sans nouvelle · ${r.role}`, i, relance: true });
+  });
+  if (!items.length) {
+    el.innerHTML = `<div class="sv-panel sv-sub">Rien à relancer, aucune échéance. Les relances apparaissent 7 jours après l'envoi.</div>`;
+    return;
+  }
+  el.innerHTML = items.slice(0, 12).map((x) => `<div class="sv-rappel ${x.urgent ? "sv-urgent" : ""}">
+      <span class="sv-quand sv-mono">${esc(x.quand)}</span>
+      <span><span class="sv-qui">${esc(x.qui || "Entreprise ?")}</span> <span class="sv-quoi">${esc(x.quoi)}</span></span>
+      <span class="sv-fin">
+        ${x.relance ? `<button class="sv-act sv-mini" data-mail="${x.i}">Copier l'email</button>
+                       <button class="sv-act sv-mini" data-fait="${x.i}">Relancée</button>` : ""}
+        <button class="sv-act sv-mini" data-fiche="${x.i}">Ouvrir</button>
+      </span></div>`).join("");
+  el.querySelectorAll("[data-fiche]").forEach((b) => b.onclick = () => ouvrirFiche(+b.dataset.fiche));
+  el.querySelectorAll("[data-mail]").forEach((b) => b.onclick = () => copierRelance(+b.dataset.mail));
+  el.querySelectorAll("[data-fait]").forEach((b) => b.onclick = () => marquerRelance(+b.dataset.fait));
+}
+
+// ---------------------------------------------------------------- tableau
+const COLS = [
+  { k: "date", t: "Date", cls: "" },
+  { k: "company", t: "Entreprise", cls: "" },
+  { k: "role", t: "Poste", cls: "" },
+  { k: "channel", t: "Plateforme", cls: "sv-col-plat" },
+  { k: "status", t: "Statut", cls: "" },
+  { k: "response_type", t: "Réponse", cls: "sv-col-rep" },
+  { k: "next_step_date", t: "Échéance", cls: "sv-col-rep" },
+  { k: "minutes", t: "Trajet", cls: "sv-col-trajet" },
+];
+
+function lignesVisibles() {
+  return rows.map((row, i) => ({ row, i }))
+    .filter(({ row }) => !filtreStatut || row.status === filtreStatut)
+    .filter(({ i }) => !filtreRelanceOnly || (relances[i] && relances[i].due))
+    .filter(({ row }) => !filtreReponseOnly || row.response_date || row.response_type)
+    .filter(({ row }) => !filtreQ || COLS.concat([{ k: "notes" }, { k: "contact_person" }])
+      .some((c) => String(row[c.k] || "").toLowerCase().includes(filtreQ)))
+    .sort((a, b) => {
+      const k = tri.col;
+      let va = a.row[k] || "", vb = b.row[k] || "";
+      if (k === "status") { va = STATUTS.indexOf(va); vb = STATUTS.indexOf(vb); }
+      else if (k === "minutes") { va = Number(va) || 1e6; vb = Number(vb) || 1e6; }
+      return (va < vb ? -1 : va > vb ? 1 : 0) * tri.dir;
+    });
+}
+
+function rendreTable() {
+  $("#sv-thead").innerHTML = COLS.map((c) => `<th class="${c.cls}">
+    <button data-tri="${c.k}" aria-label="Trier par ${esc(c.t)}">${esc(c.t)}${tri.col === c.k ? (tri.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("");
+  $("#sv-thead").querySelectorAll("[data-tri]").forEach((b) => b.onclick = () => {
+    const k = b.dataset.tri;
+    tri = { col: k, dir: tri.col === k ? -tri.dir : 1 };
+    rendreTable();
+  });
+
+  const vis = lignesVisibles();
+  const filtre = filtreQ || filtreStatut || filtreRelanceOnly || filtreReponseOnly;
+  $("#sv-toutVoir").hidden = !filtre;
+
+  $("#sv-tbody").innerHTML = vis.map(({ row, i }) => {
+    const rl = relances[i] || {};
+    return `<tr data-i="${i}" tabindex="0" class="${i === ouverte ? "sv-ouverte" : ""}">
+      <td class="sv-mono" style="font-size:12.5px;color:var(--mut);white-space:nowrap">${esc(frCourt(row.date))}
+        ${rl.due ? `<div class="sv-relance-due">relance ${rl.rang}</div>` : rl.silence ? `<div class="sv-silence">silence</div>` : ""}</td>
+      <td><span class="sv-co">${esc(row.company || "Entreprise ?")}</span></td>
+      <td><span class="sv-po">${esc(row.role || "")}</span></td>
+      <td class="sv-col-plat"><span class="sv-plat">${esc(row.channel || "")}</span></td>
+      <td><span class="sv-pastille"><span class="sv-dot" style="background:${teinte(row.status)}"></span>${esc(row.status || "")}</span></td>
+      <td class="sv-col-rep">${row.response_type
+        ? `<span class="sv-pastille">${esc(row.response_type)}</span><div class="sv-plat">${esc(frCourt(row.response_date))}</div>`
+        : `<span class="sv-plat">·</span>`}</td>
+      <td class="sv-col-rep">${row.next_step_date ? `<span class="sv-mono" style="font-size:12.5px">${esc(frCourt(row.next_step_date))}</span>
+        <div class="sv-plat">${esc(row.next_step_label || "")}</div>` : `<span class="sv-plat">·</span>`}</td>
+      <td class="sv-col-trajet"><span class="sv-trajet">${row.minutes ? esc(row.minutes) + " min" : "·"}</span></td>
+    </tr>`;
+  }).join("");
+
+  $("#sv-tbody").querySelectorAll("tr").forEach((tr) => {
+    const i = +tr.dataset.i;
+    tr.onclick = () => ouvrirFiche(i);
+    tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrirFiche(i); } };
+  });
+
+  const v = $("#sv-vide");
+  v.hidden = vis.length > 0;
+  if (!vis.length) {
+    v.innerHTML = rows.length
+      ? `Aucune candidature ne correspond à ce filtre. <button class="sv-act sv-mini" id="sv-resetFiltres">Tout revoir</button>`
+      : `Le suivi est vide. Les offres marquées « Postulé » depuis une notification ou le cockpit atterrissent ici.`;
+    const rb = $("#sv-resetFiltres");
+    if (rb) rb.onclick = reinitFiltres;
+  }
+}
+
+function reinitFiltres() {
+  filtreQ = ""; filtreStatut = ""; filtreRelanceOnly = false; filtreReponseOnly = false;
+  $("#sv-q").value = "";
+  $("#sv-filtreRelance").setAttribute("aria-pressed", "false");
+  $("#sv-filtreReponse").setAttribute("aria-pressed", "false");
+  rendreChiffres(); rendreTable();
+}
+
+// ---------------------------------------------------------------- fiche
+function champ(label, k, i, type = "text", options) {
+  const v = rows[i][k] || "";
+  if (options) {
+    return `<div class="sv-champ"><label for="f-${k}">${esc(label)}</label>
+      <select id="f-${k}" data-k="${k}">${options.map((o) =>
+        `<option value="${esc(o)}" ${o === v ? "selected" : ""}>${esc(o || "· aucune ·")}</option>`).join("")}</select></div>`;
+  }
+  if (type === "textarea") {
+    return `<div class="sv-champ"><label for="f-${k}">${esc(label)}</label>
+      <textarea id="f-${k}" data-k="${k}">${esc(v)}</textarea></div>`;
+  }
+  return `<div class="sv-champ"><label for="f-${k}">${esc(label)}</label>
+    <input id="f-${k}" data-k="${k}" type="${type}" value="${esc(v)}" ${type === "date" ? `max="${today}"` : ""}></div>`;
+}
+
+function ouvrirFiche(i) {
+  ouverte = i;
+  const r = rows[i], rl = relances[i] || {};
+  const f = $("#sv-fiche");
+  f.innerHTML = `
+    <div class="sv-fiche-tete">
+      <div>
+        <h3 id="sv-ficheTitre">${esc(r.company || "Entreprise ?")}</h3>
+        <p class="sv-poste">${esc(r.role || "")}</p>
+      </div>
+      <button class="sv-act sv-mini sv-x" id="sv-fermeFiche" aria-label="Fermer la fiche">Fermer</button>
+    </div>
+
+    <div class="sv-raccourci">
+      ${["accusé de réception", "entretien proposé", "refus"].map((rep) =>
+        `<button class="sv-act sv-mini" data-rapide="${esc(rep)}">${esc(rep)}</button>`).join("")}
+    </div>
+
+    ${champ("Statut", "status", i, "text", STATUTS)}
+    <div class="sv-deux">
+      ${champ("Envoyée le", "applied_at", i, "date")}
+      ${champ("Réponse reçue le", "response_date", i, "date")}
+    </div>
+    ${champ("Nature de la réponse", "response_type", i, "text", REPONSES)}
+    <div class="sv-deux">
+      ${champ("Prochaine échéance", "next_step_date", i, "date")}
+      ${champ("Quoi", "next_step_label", i)}
+    </div>
+    <div class="sv-deux">
+      ${champ("Contact", "contact_person", i)}
+      ${champ("Email du contact", "contact_email", i, "email")}
+    </div>
+    <div class="sv-deux">
+      ${champ("Rémunération", "salary", i)}
+      ${champ("Trajet (min)", "minutes", i)}
+    </div>
+    ${champ("Notes", "notes", i, "textarea")}
+
+    <div class="sv-fiche-actions">
+      ${r.source ? `<a href="${esc(r.source)}" target="_blank" rel="noopener"><button class="sv-act sv-mini">Voir l'annonce</button></a>` : ""}
+      <button class="sv-act sv-mini" id="sv-ficheMail">Copier un email de relance</button>
+      ${rl.due || Number(r.relances || 0) ? `<button class="sv-act sv-mini" id="sv-ficheRelance">Marquer relancée</button>` : ""}
+      <button class="sv-act sv-mini" id="sv-ficheSuppr" style="border-color:var(--danger);color:var(--danger)">Supprimer</button>
+    </div>
+
+    <div class="sv-fiche-meta">
+      ${r.relances && r.relances !== "0" ? `${esc(r.relances)} relance(s), dernière le ${esc(frDate(r.last_relance))}.<br>` : ""}
+      ${rl.silence ? `Sans nouvelle depuis 35 jours ou plus.<br>` : ""}
+      Entrée au suivi le ${esc(frDate(r.date))}${r.updated_at ? `, modifiée le ${esc(frDate(r.updated_at))}` : ""}.<br>
+      ${r.location ? `Lieu : ${esc(r.location)}.<br>` : ""}
+      ${r.job_key ? `<span class="sv-mono" style="font-size:11px">empreinte ${esc(r.job_key)}</span>` : ""}
+    </div>`;
+
+  f.querySelectorAll("[data-k]").forEach((el) => {
+    el.onchange = () => {
+      rows[i][el.dataset.k] = el.value;
+      // Une réponse datée sans nature (ou l'inverse) laisserait les taux faux : on
+      // complète ce que l'autre champ implique, sans écraser un choix explicite.
+      if (el.dataset.k === "response_type" && el.value && !rows[i].response_date) rows[i].response_date = today;
+      if (el.dataset.k === "response_date" && el.value && !rows[i].response_type) rows[i].response_type = "accusé de réception";
+      if (el.dataset.k === "status" && el.value !== "à postuler" && !rows[i].applied_at) rows[i].applied_at = today;
+      enregistrer();
+      rendreTable();
+      ouvrirFiche(i);
+    };
+  });
+  f.querySelectorAll("[data-rapide]").forEach((b) => b.onclick = () => reponseRapide(i, b.dataset.rapide));
+  $("#sv-fermeFiche").onclick = fermerFiche;
+  $("#sv-ficheMail").onclick = () => copierRelance(i);
+  const fr = $("#sv-ficheRelance"); if (fr) fr.onclick = () => marquerRelance(i);
+  $("#sv-ficheSuppr").onclick = () => supprimer(i);
+
+  $("#sv-voile").classList.remove("hidden");
+  // La fiche est à l'intérieur de <main> : rendre <main> inert la rendrait inerte
+  // elle aussi. On neutralise donc l'en-tête, la barre d'onglets et les AUTRES
+  // panneaux, ce qui contient le focus dans la fiche sans la désactiver.
+  document.querySelector("header").setAttribute("inert", "");
+  document.querySelector(".tabs-row")?.setAttribute("inert", "");
+  document.querySelectorAll('section[role="tabpanel"]').forEach(p => {
+    if (p.id !== "tab-suivi") p.setAttribute("inert", "");
+  });
+  f.focus();
+  rendreTable();
+}
+
+function fermerFiche() {
+  ouverte = -1;
+  $("#sv-voile").classList.add("hidden");
+  document.querySelector("header").removeAttribute("inert");
+  document.querySelector(".tabs-row")?.removeAttribute("inert");
+  document.querySelectorAll('section[role="tabpanel"]').forEach(p => p.removeAttribute("inert"));
+  rendreTable();
+}
+
+// Le geste le plus fréquent : une réponse arrive, elle se note en un clic. Le statut
+// suit la réponse, parce qu'une réponse qui ne fait pas avancer l'entonnoir laisserait
+// la candidature classée « postulée » pour toujours.
+const STATUT_POUR = { "accusé de réception": "postulé", "entretien proposé": "entretien", "test technique": "test technique", "offre": "offre", "refus": "refusé", "demande d'info": "postulé" };
+function reponseRapide(i, rep) {
+  rows[i].response_type = rep;
+  rows[i].response_date = rows[i].response_date || today;
+  rows[i].status = STATUT_POUR[rep] || rows[i].status;
+  if (!rows[i].applied_at) rows[i].applied_at = rows[i].date;
+  enregistrer(`Réponse notée : ${rep}`);
+  charger().then(() => ouvrirFiche(i));
+}
+
+function marquerRelance(i) {
+  rows[i].relances = String(Number(rows[i].relances || 0) + 1);
+  rows[i].last_relance = today;
+  if (rows[i].status === "postulé") rows[i].status = "relancé";
+  enregistrer("Relance enregistrée");
+  charger();
+}
+
+function supprimer(i) {
+  const sauve = rows[i];
+  rows.splice(i, 1);
+  fermerFiche();
+  enregistrer();
+  charger();
+  toast(`« ${sauve.company || "ligne"} » supprimée`, () => { rows.splice(i, 0, sauve); enregistrer(); charger(); });
+}
+
+function ajouterLigne() {
+  const l = {};
+  ["date","company","sector","role","role_type","channel","status","contact_person","fit_rating","notes",
+   "cv_file","cover_letter_file","source","location","minutes","applied_at","response_date","response_type",
+   "next_step_date","next_step_label","contact_email","salary","relances","last_relance","job_key","updated_at"]
+    .forEach((c) => l[c] = "");
+  l.date = today; l.status = "à postuler"; l.company = "Nouvelle entreprise";
+  rows.push(l);
+  enregistrer();
+  relances.push({ due: false, rang: 0, joursDepuis: null, joursRestants: null, silence: false });
+  rendreTable();
+  ouvrirFiche(rows.length - 1);
+}
+
+// L'email de relance : l'utilisateur le relit et le personnalise, on ne l'envoie jamais à
+// sa place. Sans tiret cadratin (règle de maison). Signature : config/candidate.json.
+function texteRelance(r) {
+  const n = Number(r.relances || 0);
+  return `Objet : Relance de ma candidature au poste de ${r.role || "proposé"}${r.company ? " chez " + r.company : ""}
+
+Bonjour${r.contact_person ? " " + r.contact_person : ""},
+
+Je me permets de revenir vers vous au sujet de ma candidature au poste de ${r.role || "proposé"}${r.company ? " chez " + r.company : ""}, envoyée le ${frDate(r.applied_at || r.date)}${n ? " et déjà relancée une fois" : ""}.
+
+Ce poste m'intéresse toujours autant : mon expérience correspond à ce que vous recherchez. Je reste disponible pour en échanger quand vous le souhaitez.
+
+Je vous remercie par avance de votre retour.
+
+Bien cordialement,${CFG.name ? "\n" + CFG.name : ""}${[CFG.phone, CFG.email].filter(Boolean).length ? "\n" + [CFG.phone, CFG.email].filter(Boolean).join(" · ") : ""}`;
+}
+
+async function copierRelance(i) {
+  const t = texteRelance(rows[i]);
+  try { await navigator.clipboard.writeText(t); toast("Email de relance copié"); }
+  catch {
+    const ta = document.createElement("textarea");
+    ta.value = t; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast("Email de relance copié"); }
+    catch { toast("Copie impossible, voir la console"); console.log(t); }
+    ta.remove();
+  }
+}
+
+// ---------------------------------------------------------------- doublons
+async function verifierDoublons() {
+  const r = await fetch("/api/suivi/doublons");
+  if (!r.ok) return;
+  const d = await r.json();
+  const b = $("#sv-doublonsBanner");
+  b.hidden = !d.fusions.length;
+  if (!d.fusions.length) return;
+  $("#sv-doublonsTexte").textContent =
+    `${d.fusions.length} doublon(s) dans le suivi : la même offre suivie deux fois.`;
+  $("#sv-doublonsDetail").textContent = d.fusions
+    .map((f) => `${f.garde.company} · ${f.garde.role}\n  gardée  : ${f.garde.status} (${f.garde.date}) ${f.garde.source}\n  fusion  : ${f.doublon.status} (${f.doublon.date}) ${f.doublon.source}`)
+    .join("\n\n");
+}
+$("#sv-voirDoublons").onclick = () => { const d = $("#sv-doublonsDetail"); d.hidden = !d.hidden; };
+$("#sv-fusionner").onclick = async () => {
+  const r = await fetch("/api/suivi/doublons", { method: "POST" });
+  const d = await r.json();
+  toast(`${d.fusionnees} doublon(s) fusionné(s)`);
+  await charger();
+};
+
+// ---------------------------------------------------------------- divers
+let tid = null;
+function toast(msg, undo) {
+  clearTimeout(tid);
+  $("#sv-toastMsg").textContent = msg;
+  const u = $("#sv-toastUndo");
+  u.hidden = !undo;
+  if (undo) u.onclick = () => { u.hidden = true; $("#sv-toast").classList.add("hidden"); undo(); };
+  $("#sv-toast").classList.remove("hidden");
+  tid = setTimeout(() => $("#sv-toast").classList.add("hidden"), undo ? 6000 : 3500);
+}
+
+function exporter() {
+  const cols = Object.keys(rows[0] || {});
+  const cell = (v) => /[",\n\r]/.test(String(v ?? "")) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? "");
+  const csv = [cols.join(",")].concat(rows.map((r) => cols.map((c) => cell(r[c])).join(","))).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `suivi_candidatures_${today}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// Le badge de l'onglet doit refléter ce que le panneau contient, même quand il
+// n'est pas affiché : c'est ce qui donne envie de l'ouvrir.
+function majBadge() {
+  const b = document.querySelector("#suiviCount");
+  if (b && stats) b.textContent = stats.total || 0;
+}
+$("#sv-q").oninput = () => { filtreQ = $("#sv-q").value.trim().toLowerCase(); rendreTable(); };
+$("#sv-filtreRelance").onclick = (e) => {
+  filtreRelanceOnly = !filtreRelanceOnly;
+  e.currentTarget.setAttribute("aria-pressed", String(filtreRelanceOnly));
+  rendreTable();
+};
+$("#sv-filtreReponse").onclick = (e) => {
+  filtreReponseOnly = !filtreReponseOnly;
+  e.currentTarget.setAttribute("aria-pressed", String(filtreReponseOnly));
+  rendreTable();
+};
+$("#sv-toutVoir").onclick = reinitFiltres;
+$("#sv-ajouter").onclick = ajouterLigne;
+$("#sv-exporter").onclick = exporter;
+$("#sv-voile").onclick = (e) => { if (e.target === $("#sv-voile")) fermerFiche(); };
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("#sv-voile").classList.contains("hidden")) { e.preventDefault(); fermerFiche(); }
+  if (e.key !== "/" || document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA") return;
+  if (document.querySelector("#tab-btn-suivi")?.getAttribute("aria-selected") !== "true") return;
+  e.preventDefault(); $("#sv-q").focus();
+});
+
+charger();
+
+return { charger };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{"url":"https://jobs.example/confirmed","status":"MANUEL","dryRun":false}
+{"url":"https://jobs.example/pending","status":"MANUEL","dryRun":false}
+{"url":"https://jobs.example/stale","status":"MANUEL","dryRun":false}
+{"url":"https://jobs.example/pending","status":"POSTULE","dryRun":true,"at":"2030-09-26T12:00:00Z"}
+{"url":"https://jobs.example/journal","company":"Journal Fixture","title":"Développeur","status":"POSTULE","dryRun":false,"at":"2030-09-26T12:00:00Z"}

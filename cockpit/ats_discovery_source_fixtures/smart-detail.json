@@ -1,0 +1,27 @@
+{
+  "id": "100000000000001",
+  "name": "Développeur Web React H/F",
+  "refNumber": "REF-EXEMPLE-1",
+  "company": { "name": "Exemple SA", "identifier": "ExempleSA" },
+  "location": { "city": "Paris", "region": "IDF", "country": "fr", "remote": false, "hybrid": false, "fullLocation": "Paris, IDF, France" },
+  "customField": [
+    { "fieldId": "COUNTRY", "fieldLabel": "Country/Region", "valueId": "fr", "valueLabel": "France" },
+    { "fieldId": "domaine", "fieldLabel": "Domaine", "valueId": "dev", "valueLabel": "Développement" }
+  ],
+  "releasedDate": "2030-01-15T09:00:00.000Z",
+  "postingUrl": "https://jobs.smartrecruiters.com/ExempleSA/100000000000001-developpeur-web-react-h-f",
+  "applyUrl": "https://jobs.smartrecruiters.com/ExempleSA/100000000000001-developpeur-web-react-h-f?oga=true",
+  "jobAd": {
+    "sections": {
+      "companyDescription": { "title": "Entreprise", "text": "<p>Exemple SA édite des logiciels fictifs pour les tests.</p>" },
+      "jobDescription": { "title": "Description du poste", "text": "<p>Vous développerez des interfaces <strong>React</strong> et des API web.</p>" },
+      "qualifications": { "title": "Qualifications", "text": "<ul><li>Expérience React &amp; JavaScript</li></ul>" },
+      "additionalInformation": { "title": "Informations supplémentaires", "text": "<p>Poste basé à Paris.</p>" }
+    }
+  },
+  "active": true,
+  "visibility": "PUBLIC",
+  "experienceLevel": { "id": "mid_senior_level", "label": "Mid-Senior Level" },
+  "typeOfEmployment": { "id": "permanent", "label": "Full-time" },
+  "language": { "code": "fr", "label": "French" }
+}

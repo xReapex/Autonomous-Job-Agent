@@ -1,0 +1,304 @@
+{
+  "$comment": "Copy to config/candidate.json and edit. Every key is documented in docs/cockpit.md. Empty lists mean 'no filter'; regex entries are written /like this/ and applied to lower-case, accent-free text.",
+  "name": "Alex Martin",
+  "firstName": "Alex",
+  "lastName": "Martin",
+  "civility": "Monsieur",
+  "email": "alex.martin@example.com",
+  "applicationEmail": "alex.martin+jobs@example.com",
+  "phone": "+33 6 00 00 00 00",
+  "linkedin": "https://www.linkedin.com/in/example",
+  "github": "https://github.com/example",
+  "website": "",
+  "city": "Vincennes",
+  "postalCode": "94300",
+  "home": {
+    "lat": 48.8474,
+    "lon": 2.4396
+  },
+  "cvPdf": "cv.pdf",
+  "cvTex": "",
+  "headline": "Développeur Full Stack PHP/Symfony & React",
+  "experienceYears": 5,
+  "salaryFloorEur": 38000,
+  "availability": "immédiate",
+  "search": {
+    "linkedinGeoId": "104246759",
+    "linkedinLocation": "Île-de-France, France",
+    "regionName": "Île-de-France",
+    "departments": [
+      "75",
+      "77",
+      "78",
+      "91",
+      "92",
+      "93",
+      "94",
+      "95"
+    ],
+    "locationPattern": "[îi]le[- ]de[- ]france|\\bparis\\b|seine[- ]et[- ]marne|yvelines|essonne|hauts[- ]de[- ]seine|seine[- ]saint[- ]denis|val[- ]de[- ]marne|val[- ]d.oise|\\b(7[578]|9[12345])\\b",
+    "cities": [],
+    "alwaysAcceptedCities": [
+      "Paris"
+    ],
+    "maxCommuteMinutes": 90,
+    "commuteProvider": "auto",
+    "kmPerHour": 30,
+    "fullRemoteAnywhereInFrance": true,
+    "maxPostingAgeDays": 45,
+    "queries": [
+      "développeur Symfony",
+      "développeur PHP Symfony",
+      "développeur PHP",
+      "développeur backend PHP",
+      "développeur full stack PHP",
+      "Symfony React",
+      "développeur API Platform",
+      "développeur full stack React Node.js",
+      "développeur full stack JavaScript",
+      "développeur React TypeScript",
+      "développeur web intérim",
+      "chef de projet digital"
+    ],
+    "fastQueries": [
+      "développeur PHP",
+      "développeur Symfony",
+      "développeur full stack",
+      "développeur React",
+      "développeur JavaScript"
+    ],
+    "strongKeywords": [
+      "/symfony|(?<![a-z])php|doctrine|twig|api\\s*platform/"
+    ],
+    "weakKeywords": [
+      "/full[\\s-]?stack|back[\\s-]?end|d[ée]veloppeur web|\\breact(?:\\.js)?\\b|node(?:\\.js)?|javascript/"
+    ],
+    "adjacentKeywords": [
+      "typescript"
+    ],
+    "cvKeywords": [
+      "/(?:^|[^a-z0-9])(?:php\\d?|symfony|javascript|typescript|react(?:\\.?js)?|node(?:\\.?js)?|next\\.?js)(?![a-z])/"
+    ],
+    "adjacentAxisKeywords": [
+      "/(?:^|[^a-z0-9])(?:web|digital|numerique|transformation (?:numerique|digitale))(?![a-z])/"
+    ],
+    "roleTitleWords": [
+      "/d[ée]veloppeu(?:r|se)|developer|software\\s+engineer|engineer|ing[ée]nieur(?:e)?(?:\\s+logiciel)?|programmeu(?:r|se)|codeu(?:r|se)|webmaster|concepteur(?:rice)?[\\s/-]+d[ée]veloppeu(?:r|se)/"
+    ],
+    "adjacentRoles": [
+      "/(?:^|[^a-z0-9])chef(?:fe)? de projets? (?:\\S+ )?(?:digital|digitaux|numerique|web|technique)(?:[^a-z0-9]|$)/",
+      "/(?:^|[^a-z0-9])product owner (?:technique|technical|digital|web)(?:[^a-z0-9]|$)/",
+      "/(?:^|[^a-z0-9])technical product owner(?:[^a-z0-9]|$)/"
+    ],
+    "excludedRoles": [
+      "/(?:^|[^a-z0-9])(a?moa|maitrise d'ouvrage|business analyst|business develop(?:er|pement|eur|euse)?|biz ?dev|developp(?:eur|euse|ement) (?:commercial|d'affaires|business)|charge(?:e)? d'affaires|ingenieur(?:e)? (?:commercial|d'affaires)|sales|support|helpdesk|hotline|administrat(?:eur|rice|ion)(?! de bases)|devops|sre|site reliability|qa|testeur|test engineer|data (?:engineer|scientist|analyst|manager|steward)|(?:chef(?:fe)? de projets?|consultant(?:e)?|product owner|charge(?:e)?(?:\\.e)? de projets?) data|(?:consultant(?:e)?|analyste|chef(?:fe)? de projets?|ingenieur(?:e)?|referent(?:e)?) fonctionnel(?:le)?|erp|formateur|formatrice|commercial(?:e)?|avant-vente|cybersecurite|securite operationnelle|infrastructure|reseau|systeme)(?:[^a-z0-9]|$)/"
+    ],
+    "conditionalRoles": [
+      "/(?:^|[^a-z0-9])(chef(?:fe)? de projets?|product (?:owner|manager)|scrum master|redacteur|deploiement|consultant(?:e)?|technicien(?:ne)?)(?:[^a-z0-9]|$)/"
+    ],
+    "seniorityWords": [
+      "/(?:^|[^a-z0-9])(lead|staff|principal|head|architecte|expert|manager|responsable|referent|cto|directeur|directrice|director)(?:[^a-z0-9]|$)/"
+    ],
+    "excludedTech": [
+      {
+        "name": "Java",
+        "pattern": "/(?<![a-z])java(?!script)(?![a-z])|\\bspring\\s*boot\\b/"
+      },
+      {
+        "name": "Kotlin",
+        "pattern": "/\\bkotlin\\b/"
+      },
+      {
+        "name": "Scala",
+        "pattern": "/\\bscala\\b/"
+      },
+      {
+        "name": "Python",
+        "pattern": "/\\bpython\\b|\\bdjango\\b/"
+      },
+      {
+        "name": "Go",
+        "pattern": "/\\bgolang\\b/"
+      },
+      {
+        "name": "Ruby",
+        "pattern": "/\\bruby\\b|\\brails\\b/"
+      },
+      {
+        "name": "Rust",
+        "pattern": "/\\brust\\b/"
+      },
+      {
+        "name": "C#/.NET",
+        "pattern": "/(?<![a-z0-9])c#(?![a-z])|(?<![a-z0-9])\\.net(?![a-z])|\\bblazor\\b/"
+      },
+      {
+        "name": "C++",
+        "pattern": "/(?<![a-z0-9])c\\+\\+(?![a-z])/"
+      },
+      {
+        "name": "Elixir",
+        "pattern": "/\\belixir\\b/"
+      },
+      {
+        "name": "Delphi",
+        "pattern": "/\\bdelphi\\b/"
+      },
+      {
+        "name": "COBOL",
+        "pattern": "/\\bcobol\\b/"
+      },
+      {
+        "name": "ABAP",
+        "pattern": "/\\babap\\b|\\bsap\\b/"
+      }
+    ],
+    "excludedTitleTech": [
+      "/(?:^|[^a-z0-9])(java(?!script)|jee|j2ee|spring|kotlin|scala|\\.net|dotnet|c#|csharp|blazor|python|django|golang|ruby|rails|rust|swift|ios|android|flutter|react native|4d|appian|salesforce|sap|abap|delphi|cobol|windev|webdev|sharepoint|power ?platform|dynamics|wordpress|magento|prestashop)(?:[^a-z0-9]|$)/"
+    ],
+    "prefilterTitleExclusions": [
+      "/(?<![a-z0-9])(?:\\.net|c#|c\\+\\+)(?![a-z])/",
+      "/\\b(java|kotlin|scala|python|golang|ruby|rust|delphi|cobol|abap|sap|salesforce|sharepoint)\\b|data\\s*(engineer|scientist|analyst)|machine learning|\\bdevops\\b|\\bsre\\b|sys[\\s-]?admin|administrateur (syst[eè]mes|r[ée]seau|r[ée]seaux)|wordpress|\\bmobile\\b|\\bios\\b|android|flutter|react[\\s-]native|embarqu|[ée]lectronique|\\bqa\\b|testeur|chef de projet|product owner|scrum master|business analyst|commercial|marketing|\\bux\\b|\\bui\\b|graphiste/"
+    ],
+    "techYears": [
+      {
+        "name": "PHP/Symfony",
+        "pattern": "/(?<![a-z])php|\\bsymfony\\b/",
+        "years": 5
+      },
+      {
+        "name": "React",
+        "pattern": "/\\breact(?:\\.js)?\\b/",
+        "years": 3
+      },
+      {
+        "name": "TypeScript",
+        "pattern": "/\\btypescript\\b/",
+        "years": 3
+      },
+      {
+        "name": "Node.js",
+        "pattern": "/\\bnode(?:\\.js)?\\b/",
+        "years": 2
+      }
+    ],
+    "contracts": {
+      "cdi": true,
+      "cdd": true,
+      "interim": true,
+      "freelance": false,
+      "internship": false,
+      "apprenticeship": false
+    },
+    "maxRequiredYears": 6,
+    "refuseEnglishWorkingLanguage": true
+  },
+  "sources": {
+    "enabled": [],
+    "options": {
+      "hellowork": {
+        "location": "Ile-de-France"
+      },
+      "talent": {
+        "location": "Paris"
+      },
+      "freework": {
+        "locationKey": "fr~ile-de-france~~"
+      },
+      "lesjoiesducode": {
+        "regionPath": "ile-de-france"
+      },
+      "jobijoba": {
+        "where": "Ile-de-france",
+        "whereType": "region"
+      },
+      "meteojob": {
+        "where": "Île-de-France"
+      },
+      "lesjeudis": {
+        "regionPath": "ile-de-france"
+      },
+      "indeed": {
+        "location": "Île-de-France"
+      },
+      "wttj": {
+        "location": {
+          "label": "Île-de-France, France",
+          "state": "Île-de-France",
+          "city": null,
+          "country": "France",
+          "external_id": 3012874,
+          "latitude": 48.7,
+          "longitude": 2.5,
+          "country_code": "FR",
+          "district": null
+        },
+        "algoliaStates": [
+          "Ile-de-France",
+          "Île-de-France"
+        ],
+        "regionLabel": "Île-de-France"
+      },
+      "francetravail": {
+        "lieux": "11R"
+      },
+      "servicepublic": {
+        "keywords": [
+          "symfony",
+          "php",
+          "react",
+          "node",
+          "javascript",
+          "typescript"
+        ]
+      },
+      "agencies": {
+        "query": "developpeur",
+        "titlePattern": "/d[ée]veloppeu(?:r|se)|developer|full[\\s-]?stack|back[\\s-]?end|front[\\s-]?end|ing[ée]nieur\\s+(?:d['’]\\s*)?(?:[ée]tudes|logiciel|d[ée]veloppement)|programmeu(?:r|se)\\s+(?:web|php|java)/",
+        "titleExclusions": "/business\\s+develop|d[ée]veloppeu(?:r|se)\\s+(?:commercial|d['’]affaires|business|rh)|d[ée]veloppement\\s+(?:commercial|des\\s+partenariats)/"
+      },
+      "randstad": {
+        "zones": [
+          "paris",
+          "seine-et-marne",
+          "yvelines",
+          "essonne",
+          "val-doise"
+        ]
+      },
+      "adecco": {
+        "states": [
+          "Paris",
+          "Hauts-De-Seine",
+          "Seine-Saint-Denis",
+          "Val-De-Marne",
+          "Essonne",
+          "Yvelines",
+          "Val-D'Oise",
+          "Seine-Et-Marne"
+        ]
+      },
+      "ats": {
+        "leverLocation": "Paris",
+        "queryTerms": [
+          "symfony",
+          "php",
+          "react",
+          "node",
+          "javascript",
+          "typescript"
+        ],
+        "tenants": []
+      },
+      "dogfinance": {
+        "surfaceQuery": "Développeur"
+      }
+    }
+  },
+  "employerBlacklist": [
+    {
+      "name": "Exemple Société Fictive",
+      "pattern": "\\bexemple societe fictive\\b"
+    }
+  ]
+}
