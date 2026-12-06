@@ -30,6 +30,29 @@ class Registre(unittest.TestCase):
         self.assertEqual(v.registry_signals(r, TODAY), [])
 
 
+    SCI = {"etat_administratif": "A", "nature_juridique": "6540", "activite_principale": "68.20B",
+           "date_creation": "2015-01-01", "tranche_effectif_salarie": "NN"}
+
+    def test_declared_sci_without_staff_is_suspect(self):
+        sig = v.registry_signals(self.SCI, TODAY, "SCI EXEMPLE IMMO")
+        self.assertGreaterEqual(sum(2 if w == "fort" else 1 for w, _ in sig), 3)
+
+    def test_homonym_sci_alone_is_only_weak(self):
+        self.assertEqual([w for w, _ in v.registry_signals(self.SCI, TODAY, "Exemple Logiciels")], ["faible"])
+
+    def test_real_company_preferred_over_homonym_sci(self):
+        results = [dict(self.SCI, siren="1", nom_complet="EXEMPLE", siege={}),
+                   {"siren": "2", "nom_complet": "EXEMPLE", "etat_administratif": "A", "nature_juridique": "5710",
+                    "activite_principale": "62.01Z", "date_creation": "2016-01-01", "tranche_effectif_salarie": "03", "siege": {}}]
+        self.assertEqual(v.registry_match("Exemple", results)["siren"], "2")
+
+    def test_declared_holding_without_staff_is_suspect(self):
+        r = {"etat_administratif": "A", "nature_juridique": "5499", "activite_principale": "64.20Z",
+             "date_creation": "2012-06-01", "tranche_effectif_salarie": "00"}
+        sig = v.registry_signals(r, TODAY, "EXEMPLE HOLDING")
+        self.assertGreaterEqual(sum(2 if w == "fort" else 1 for w, _ in sig), 3)
+
+
 class Clones(unittest.TestCase):
     def test_cloned_postings(self):
         cities = [f"Ville {i}" for i in range(1, 8)]

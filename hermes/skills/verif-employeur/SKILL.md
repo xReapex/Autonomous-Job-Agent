@@ -54,7 +54,7 @@ standard de Python :
 
 | Contrôle | Source | Signal fort | Signal faible |
 |---|---|---|---|
-| Registre | recherche-entreprises.api.gouv.fr | – | introuvable ; fermée ; NAF formation (85.xx) ; créée il y a moins d'un an ; aucun salarié |
+| Registre | recherche-entreprises.api.gouv.fr | employeur nommé « SCI… » / société civile / holding dans l'annonce et confirmé comme tel au registre (ces structures ne recrutent pas de développeur) | introuvable ; fermée ; NAF formation (85.xx) ; créée il y a moins d'un an ; aucun salarié ; seule une SCI ou holding homonyme trouvée (homonyme probable : ses autres attributs sont ignorés) |
 | Domaine | RDAP (rdap.nic.fr, rdap.org) | domaine détenu par un organisme de formation ; employeur hors registre avec un domaine récent détenu par un tiers (si `--site`) | domaine de moins d'un an ; titulaire différent ; site vide ou « Web space not ready » |
 | Offres clonées | portail Manatal `careers-page.com/<tenant>` | même intitulé dans 6 villes ou plus, ou 20 offres dans 10 villes | – |
 | Texte (offre, mail, entretien) | regex | formation préalable, POEI, AFPR, CPF, frais | annonce contradictoire (débutant ET confirmé) ; adresse du recruteur identique à celle du titulaire du domaine |

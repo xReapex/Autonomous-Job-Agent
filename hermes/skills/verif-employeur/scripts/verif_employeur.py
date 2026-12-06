@@ -63,6 +63,16 @@ TIMEOUT = 15
 # Codes NAF de la formation : un « employeur » dont c'est l'activité et qui recrute des
 # techniciens ou développeurs en masse vend le plus souvent une formation, pas un poste.
 NAF_FORMATION = re.compile(r"^85\.(5[0-9]|4[0-9]|3[0-9])")
+# Structures that do not hire salaried developers: civil companies (legal category 65xx: SCI, SCP…),
+# holdings (64.20Z), letting of own property (68.20A/B), property dealers (68.10Z), building managers
+# (68.32B). The registry often returns a homonymous SCI of the real employer, so the signal is strong
+# only when the offer itself names the employer as an SCI / civil company / holding.
+NAF_NON_EMPLOYEUR = re.compile(r"^(?:64\.20Z|68\.20[AB]|68\.10Z|68\.32B)$")
+NAME_NON_EMPLOYEUR = re.compile(r"\bs\.?c\.?i\b|soci[ée]t[ée] civile|\bholding\b", re.I)
+
+
+def odd_structure(r: dict) -> bool:
+    return str(r.get("nature_juridique") or "").startswith("65") or bool(NAF_NON_EMPLOYEUR.match(r.get("activite_principale") or ""))
 PARKED = re.compile(r"web space not ready|domain (?:is )?for sale|ce domaine est (?:à vendre|en vente)|"
                     r"site en construction|under construction|coming soon|parked domain|"
                     r"this domain (?:may be|is) for sale|page par d[ée]faut|default web page", re.I)
@@ -150,13 +160,19 @@ def registry_match(name: str, results: list[dict], postal_code: str = "", city: 
         siege = r.get("siege") or {}
         same_place = bool((postal_code and siege.get("code_postal") == postal_code)
                           or (cityn and cityn in norm(siege.get("libelle_commune") or "")))
-        return (r.get("etat_administratif") != "A", not same_place)
+        return (r.get("etat_administratif") != "A", odd_structure(r), not same_place)
 
     return sorted(matches, key=rank)[0]
 
 
-def registry_signals(r: dict, today: dt.date) -> list[tuple[str, str]]:
+def registry_signals(r: dict, today: dt.date, company: str = "") -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
+    declared = bool(NAME_NON_EMPLOYEUR.search(company or ""))
+    if odd_structure(r) and not declared:
+        # An SCI/holding while the offer names an ordinary company: almost always a homonym.
+        # Its age and headcount say nothing about the real employer.
+        return [("faible", f"seule une SCI ou holding homonyme trouvée au registre ({r.get('nom_complet')}, NAF "
+                           f"{r.get('activite_principale')}) : employeur réel non identifié")]
     if r.get("etat_administratif") != "A":
         out.append(("faible", f"entreprise fermée au registre (SIREN {r.get('siren')}) — rachat ou changement de nom possible"))
     naf = r.get("activite_principale") or ""
@@ -167,8 +183,12 @@ def registry_signals(r: dict, today: dt.date) -> list[tuple[str, str]]:
         age = (today - dt.date.fromisoformat(created)).days
         if age < 365:
             out.append(("faible", f"société créée il y a {age} jours ({created})"))
-    if (r.get("tranche_effectif_salarie") in (None, "NN", "00")) and created and \
-            (today - dt.date.fromisoformat(created)).days < 3 * 365:
+    no_staff = r.get("tranche_effectif_salarie") in (None, "NN", "00")
+    odd = odd_structure(r)
+    if odd:
+        out.append(("fort", f"l'employeur de l'annonce est une SCI / société civile / holding "
+                            f"(catégorie {r.get('nature_juridique')}, NAF {naf}) : ce type de structure ne recrute pas de développeur"))
+    if no_staff and created and (odd or (today - dt.date.fromisoformat(created)).days < 3 * 365):
         out.append(("faible", "aucun effectif salarié déclaré"))
     return out
 
@@ -293,7 +313,7 @@ def verify(company: str, url: str = "", apply_url: str = "", site: str = "", tex
         if match:
             facts["siren"] = match.get("siren")
             facts["registre"] = f"{match.get('nom_complet')} — NAF {match.get('activite_principale')}, créée {match.get('date_creation')}"
-            signals += registry_signals(match, today)
+            signals += registry_signals(match, today, company)
         else:
             signals.append(("faible", f"« {company} » introuvable au registre des entreprises"))
     except Exception as err:  # réseau : jamais un signal
@@ -451,7 +471,8 @@ def remember(company: str, res: dict, today: dt.date) -> None:
 def verify_cached(company: str, url: str = "", apply_url: str = "", site: str = "", text: str = "",
                   links: list[str] | None = None, location: str = "", today: dt.date | None = None) -> dict:
     today = today or dt.date.today()
-    reason = known_good(company, today)
+    # A declared SCI / holding is never exempted from the registry check by past applications.
+    reason = "" if NAME_NON_EMPLOYEUR.search(company or "") else known_good(company, today)
     if reason:
         sig = text_signals(text or "")
         strong = [s for w, s in sig if w == "fort"]
